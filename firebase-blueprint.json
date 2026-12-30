@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Real authenticated Battle Arena player profile, wallet balances, and match stats.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "playerUid": { "type": "string" },
+        "phone": { "type": "string" },
+        "freeFireUid": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "balance": { "type": "integer" },
+        "winningBalance": { "type": "integer" },
+        "matchesPlayed": { "type": "integer" },
+        "matchesWon": { "type": "integer" },
+        "totalEarnings": { "type": "integer" },
+        "notifyShop": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "banned": { "type": "boolean" },
+        "banReason": { "type": "string" },
+        "lastTrxRef": { "type": "string" },
+        "deviceKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "gamerTag", "playerUid", "referralCode", "balance", "winningBalance", "matchesPlayed", "matchesWon", "totalEarnings", "createdAt", "updatedAt"]
+    },
+    "WalletRequest": {
+      "title": "WalletRequest",
+      "description": "Admin-verified deposit, withdrawal, entry fee, winning, refund, and transfer ledger.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "playerTag": { "type": "string" },
+        "txType": { "type": "string", "enum": ["DEPOSIT", "WITHDRAWAL", "ENTRY_FEE", "WINNING", "REFERRAL", "TRANSFER", "REFUND"] },
+        "amount": { "type": "integer" },
+        "provider": { "type": "string" },
+        "reference": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "COMPLETED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "playerTag", "txType", "amount", "provider", "reference", "note", "status", "createdAt", "updatedAt"]
+    },
+    "IncomingPayment": {
+      "title": "IncomingPayment",
+      "description": "Admin-logged verified incoming bKash/Nagad/Rocket transaction available for one-time TrxID claim by a player.",
+      "type": "object",
+      "properties": {
+        "trxId": { "type": "string" },
+        "provider": { "type": "string", "enum": ["bKash", "Nagad", "Rocket"] },
+        "amount": { "type": "integer" },
+        "claimed": { "type": "boolean" },
+        "claimedBy": { "type": "string" },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trxId", "provider", "amount", "claimed", "claimedBy", "createdAt"]
+    },
+    "ArenaNotification": {
+      "title": "ArenaNotification",
+      "description": "Real-time Battle Arena push & inbox announcements and joined-player-only custom Room ID alerts.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["ANNOUNCEMENT", "ROOM_ALERT", "BONUS", "DEPOSIT_ADDED", "WINNING_REWARD", "WITHDRAW_COMPLETED", "REFUND"] },
+        "matchCode": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "TARGETED"] },
+        "targetUserIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "visibility", "createdAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Real tournament match created and managed by Admin.",
+      "type": "object",
+      "properties": {
+        "matchCode": { "type": "string" },
+        "modeId": { "type": "string" },
+        "title": { "type": "string" },
+        "scheduleLabel": { "type": "string" },
+        "mapName": { "type": "string" },
+        "matchType": { "type": "string" },
+        "platform": { "type": "string" },
+        "totalPrize": { "type": "integer" },
+        "perKill": { "type": "integer" },
+        "entryFee": { "type": "integer" },
+        "joinedCount": { "type": "integer" },
+        "maxSlots": { "type": "integer" },
+        "roomId": { "type": "string" },
+        "roomPassword": { "type": "string" },
+        "winnerTag": { "type": "string" },
+        "winnerPrize": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "PLAYING", "COMPLETED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "startAtMillis": { "type": "integer" },
+        "rankCount": { "type": "integer" },
+        "rankPrizes": { "type": "array", "items": { "type": "integer" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchCode", "modeId", "title", "scheduleLabel", "mapName", "matchType", "platform", "totalPrize", "perKill", "entryFee", "joinedCount", "maxSlots", "roomId", "roomPassword", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "MatchRegistration": {
+      "title": "MatchRegistration",
+      "description": "Player registration inside a real tournament (supports Solo, Duo, and Squad slots).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "matchId": { "type": "string" },
+        "modeId": { "type": "string" },
+        "matchTitle": { "type": "string" },
+        "mapName": { "type": "string" },
+        "matchType": { "type": "string" },
+        "entryFee": { "type": "integer" },
+        "totalPrize": { "type": "integer" },
+        "perKill": { "type": "integer" },
+        "inGameName": { "type": "string" },
+        "inGameUid": { "type": "string" },
+        "slotNumber": { "type": "integer" },
+        "slotCount": { "type": "integer" },
+        "scheduleLabel": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomPassword": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPCOMING", "PLAYING", "COMPLETED"] },
+        "startAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "matchId", "modeId", "matchTitle", "mapName", "matchType", "entryFee", "totalPrize", "perKill", "inGameName", "slotNumber", "scheduleLabel", "roomId", "roomPassword", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Admin-managed live mobile banking receiver numbers, auto-deposit claim limits, withdraw max limit, and Telegram support URL.",
+      "type": "object",
+      "properties": {
+        "bkashNumber": { "type": "string" },
+        "bkashEnabled": { "type": "boolean" },
+        "nagadNumber": { "type": "string" },
+        "nagadEnabled": { "type": "boolean" },
+        "rocketNumber": { "type": "string" },
+        "rocketEnabled": { "type": "boolean" },
+        "announcement": { "type": "string" },
+        "autoDepositEnabled": { "type": "boolean" },
+        "autoDepositMaxLimit": { "type": "integer" },
+        "withdrawMaxLimit": { "type": "integer" },
+        "bkashType": { "type": "string" },
+        "nagadType": { "type": "string" },
+        "rocketType": { "type": "string" },
+        "telegramSupportUrl": { "type": "string" },
+        "depositGuideVideoUrl": { "type": "string" },
+        "matchGuideVideoUrl": { "type": "string" },
+        "gatewayMode": { "type": "string", "enum": ["MANUAL_ADMIN", "INCOMING_LEDGER", "WEBHOOK_API"] },
+        "webhookEndpointUrl": { "type": "string" },
+        "bkashAutoEnabled": { "type": "boolean" },
+        "nagadAutoEnabled": { "type": "boolean" },
+        "rocketAutoEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bkashNumber", "bkashEnabled", "nagadNumber", "nagadEnabled", "rocketNumber", "rocketEnabled", "announcement", "updatedAt"]
+    },
+    "UsedTrxId": {
+      "title": "UsedTrxId",
+      "description": "Immutable TrxID registry used to prevent duplicate instant deposit claims.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "integer" },
+        "provider": { "type": "string" },
+        "trxId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "provider", "trxId", "createdAt"]
+    },
+    "BannedDevice": {
+      "title": "BannedDevice",
+      "description": "Hashed device fingerprint registry preventing banned phones from creating new accounts.",
+      "type": "object",
+      "properties": {
+        "deviceKey": { "type": "string" },
+        "userId": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "reason": { "type": "string" },
+        "bannedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceKey", "userId", "gamerTag", "reason", "bannedBy", "createdAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Real support conversation messages between player and admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "playerTag": { "type": "string" },
+        "sender": { "type": "string", "enum": ["USER", "SUPPORT"] },
+        "message": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ACKNOWLEDGED", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "playerTag", "sender", "message", "category", "status", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Real player competitive ranking row without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "monthlyMatches": { "type": "integer" },
+        "monthlyEarnings": { "type": "integer" },
+        "lifetimeMatches": { "type": "integer" },
+        "lifetimeEarnings": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "gamerTag", "monthlyMatches", "monthlyEarnings", "lifetimeMatches", "lifetimeEarnings", "visibility", "updatedAt"]
+    },
+    "RecentWin": {
+      "title": "RecentWin",
+      "description": "Real verified payout announcement created by Admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "amount": { "type": "integer" },
+        "modeLabel": { "type": "string" },
+        "matchCode": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "gamerTag", "amount", "modeLabel", "matchCode", "visibility", "createdAt"]
+    },
+    "MatchParticipant": {
+      "title": "MatchParticipant",
+      "description": "Joined slot roster for each tournament (accessible to joined participants and Admin).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "slotNumber": { "type": "integer" },
+        "slotCount": { "type": "integer" },
+        "teamNames": { "type": "array", "items": { "type": "string" } },
+        "settled": { "type": "boolean" },
+        "paidAmount": { "type": "integer" },
+        "paidKills": { "type": "integer" },
+        "paidRank": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "gamerTag", "slotNumber", "visibility", "createdAt"]
+    },
+    "ModePrizePreset": {
+      "title": "ModePrizePreset",
+      "description": "Admin-saved default entry fee, per-kill bonus, slots, and rank prizes per game mode.",
+      "type": "object",
+      "properties": {
+        "modeId": { "type": "string" },
+        "entryFee": { "type": "integer" },
+        "perKill": { "type": "integer" },
+        "maxSlots": { "type": "integer" },
+        "mapName": { "type": "string" },
+        "matchType": { "type": "string" },
+        "rankCount": { "type": "integer" },
+        "rankPrizes": { "type": "array", "items": { "type": "integer" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["modeId", "entryFee", "perKill", "maxSlots", "mapName", "matchType", "rankCount", "rankPrizes", "updatedAt"]
+    },
+    "ModeratorAccess": {
+      "title": "ModeratorAccess",
+      "description": "Operational moderator role granted by the Primary Owner (up to 3 moderators).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "active": { "type": "boolean" },
+        "addedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "gamerTag", "active", "addedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Player profile & wallet summary (owner & admin)." },
+    "/users/{userId}/registrations/{regId}": { "schema": { "$ref": "#/entities/MatchRegistration" }, "description": "Player joined tournament registrations." },
+    "/walletRequests/{reqId}": { "schema": { "$ref": "#/entities/WalletRequest" }, "description": "Admin-verified deposit, withdrawal, entry fee, winning, and transfer ledger." },
+    "/incomingPayments/{trxKey}": { "schema": { "$ref": "#/entities/IncomingPayment" }, "description": "Admin-logged verified received mobile banking TrxIDs for exact-amount instant claims." },
+    "/usedTrxIds/{trxKey}": { "schema": { "$ref": "#/entities/UsedTrxId" }, "description": "Registry preventing duplicate TrxID instant claims." },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/ArenaNotification" }, "description": "Admin broadcasts and custom Room ID notifications." },
+    "/tournaments/{matchId}": { "schema": { "$ref": "#/entities/Tournament" }, "description": "Admin-managed live Free Fire tournaments." },
+    "/tournaments/{matchId}/participants/{participantUid}": { "schema": { "$ref": "#/entities/MatchParticipant" }, "description": "Public joined slot roster for each tournament (zero PII)." },
+    "/supportMessages/{msgId}": { "schema": { "$ref": "#/entities/SupportMessage" }, "description": "Player & Admin live support messages." },
+    "/leaderboard/{entryId}": { "schema": { "$ref": "#/entities/LeaderboardEntry" }, "description": "Public competitive rankings from real players." },
+    "/recentWins/{winId}": { "schema": { "$ref": "#/entities/RecentWin" }, "description": "Verified recent tournament payouts from real matches." },
+    "/config/{docId}": { "schema": { "$ref": "#/entities/PaymentConfig" }, "description": "Admin-configured payment receiver numbers, auto-deposit settings & Telegram support link." },
+    "/modePresets/{modeId}": { "schema": { "$ref": "#/entities/ModePrizePreset" }, "description": "Admin-saved prize and slot presets per game mode." },
+    "/moderators/{modUid}": { "schema": { "$ref": "#/entities/ModeratorAccess" }, "description": "Operational moderators managed by the Primary Owner." }
+  }
+}

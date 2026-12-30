@@ -1,0 +1,576 @@
+package com.example.ui.viewmodel
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.ArenaRepository
+import com.example.data.model.ADMIN_EMAIL
+import com.example.data.model.ArenaNotification
+import com.example.data.model.IncomingPayment
+import com.example.data.model.LeaderboardEntry
+import com.example.data.model.MatchParticipant
+import com.example.data.model.MatchRegistration
+import com.example.data.model.ModePrizePreset
+import com.example.data.model.ModeratorAccess
+import com.example.data.model.PaymentConfig
+import com.example.data.model.PaymentVerificationMode
+import com.example.data.model.PlayerSettlementInput
+import com.example.data.model.RecentWin
+import com.example.data.model.SupportMessage
+import com.example.data.model.Tournament
+import com.example.data.model.TournamentStatus
+import com.example.data.model.UiState
+import com.example.data.model.UserProfile
+import com.example.data.model.WalletRequest
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class ArenaViewModel(
+    private val repository: ArenaRepository,
+    val currentUserId: String,
+    val userEmail: String?,
+    googleDisplayName: String?,
+    emailVerified: Boolean,
+    private val deviceKey: String = "",
+) : ViewModel() {
+
+    val isPrimaryAdmin: Boolean =
+        emailVerified && userEmail.equals(ADMIN_EMAIL, ignoreCase = true)
+
+    val moderatorAccessState: StateFlow<ModeratorAccess?> =
+        repository.observeMyModeratorAccess(currentUserId)
+            .catch { emit(null) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), null)
+
+    val isModerator: StateFlow<Boolean> =
+        moderatorAccessState.map { !isPrimaryAdmin && it?.active == true }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), false)
+
+    val hasAdminAccess: StateFlow<Boolean> =
+        moderatorAccessState.map { isPrimaryAdmin || it?.active == true }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), isPrimaryAdmin)
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private val _isBusy = MutableStateFlow(false)
+    val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
+    private val _deviceBannedMessage = MutableStateFlow<String?>(null)
+    val deviceBannedMessage: StateFlow<String?> = _deviceBannedMessage.asStateFlow()
+
+    private val _lastReadNotificationTime = MutableStateFlow(0L)
+
+    val profileState: StateFlow<UiState<UserProfile?>> = repository.observeProfile(currentUserId)
+        .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
+        .catch { e -> handleStreamError("profile", e)?.let { emit(UiState.Error(it)) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val walletRequestsState: StateFlow<UiState<List<WalletRequest>>> =
+        repository.observeMyWalletRequests(currentUserId)
+            .map<List<WalletRequest>, UiState<List<WalletRequest>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("walletRequests", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val registrationsState: StateFlow<UiState<List<MatchRegistration>>> =
+        repository.observeRegistrations(currentUserId)
+            .map<List<MatchRegistration>, UiState<List<MatchRegistration>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("registrations", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val tournamentsState: StateFlow<UiState<List<Tournament>>> =
+        repository.observeTournaments(currentUserId)
+            .map<List<Tournament>, UiState<List<Tournament>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("tournaments", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val paymentConfigState: StateFlow<UiState<PaymentConfig>> =
+        repository.observePaymentConfig(currentUserId)
+            .map<PaymentConfig, UiState<PaymentConfig>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("paymentConfig", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(PaymentConfig()))
+
+    val modePresetsState: StateFlow<UiState<Map<String, ModePrizePreset>>> =
+        repository.observeModePresets(currentUserId)
+            .map<Map<String, ModePrizePreset>, UiState<Map<String, ModePrizePreset>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("modePresets", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyMap()))
+
+    val notificationsState: StateFlow<UiState<List<ArenaNotification>>> =
+        repository.observeNotifications(currentUserId)
+            .map<List<ArenaNotification>, UiState<List<ArenaNotification>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("notifications", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val unreadNotificationsCount: StateFlow<Int> =
+        combine(notificationsState, _lastReadNotificationTime) { state, lastRead ->
+            val list = (state as? UiState.Success)?.data.orEmpty()
+            list.count { (it.createdAt?.toDate()?.time ?: 0L) > lastRead }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), 0)
+
+    fun markNotificationsRead() {
+        val list = (notificationsState.value as? UiState.Success)?.data.orEmpty()
+        val latest = list.maxOfOrNull { it.createdAt?.toDate()?.time ?: 0L } ?: System.currentTimeMillis()
+        _lastReadNotificationTime.value = maxOf(latest, System.currentTimeMillis())
+    }
+
+    val supportMessagesState: StateFlow<UiState<List<SupportMessage>>> =
+        repository.observeMySupportMessages(currentUserId)
+            .map<List<SupportMessage>, UiState<List<SupportMessage>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("supportMessages", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val leaderboardState: StateFlow<UiState<List<LeaderboardEntry>>> =
+        repository.observeLeaderboard(currentUserId)
+            .map<List<LeaderboardEntry>, UiState<List<LeaderboardEntry>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("leaderboard", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val recentWinsState: StateFlow<UiState<List<RecentWin>>> =
+        repository.observeRecentWins(currentUserId)
+            .map<List<RecentWin>, UiState<List<RecentWin>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("recentWins", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    // --- ADMIN & MODERATOR STREAMS (strictly empty when non-admin/non-moderator) ---
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminTournamentsState: StateFlow<UiState<List<Tournament>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) repository.observeAllTournamentsForAdmin(currentUserId) else flowOf(emptyList())
+        }
+            .map<List<Tournament>, UiState<List<Tournament>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminTournaments", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminRequestsState: StateFlow<UiState<List<WalletRequest>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) repository.observeAllWalletRequests(currentUserId) else flowOf(emptyList())
+        }
+            .map<List<WalletRequest>, UiState<List<WalletRequest>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminRequests", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminIncomingPaymentsState: StateFlow<UiState<List<IncomingPayment>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) repository.observeIncomingPayments(currentUserId) else flowOf(emptyList())
+        }
+            .map<List<IncomingPayment>, UiState<List<IncomingPayment>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminIncomingPayments", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminSupportState: StateFlow<UiState<List<SupportMessage>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) repository.observeAllSupportMessages(currentUserId) else flowOf(emptyList())
+        }
+            .map<List<SupportMessage>, UiState<List<SupportMessage>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminSupport", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminUsersState: StateFlow<UiState<List<UserProfile>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) repository.observeAllUsers(currentUserId) else flowOf(emptyList())
+        }
+            .map<List<UserProfile>, UiState<List<UserProfile>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminUsers", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val moderatorsState: StateFlow<UiState<List<ModeratorAccess>>> =
+        (if (isPrimaryAdmin) repository.observeAllModerators(currentUserId) else flowOf(emptyList()))
+            .map<List<ModeratorAccess>, UiState<List<ModeratorAccess>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("moderators", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    private val _selectedMatchId = MutableStateFlow<String?>(null)
+    private val _adminSelectedMatchId = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedMatchParticipantsState: StateFlow<UiState<List<MatchParticipant>>> =
+        combine(_selectedMatchId, tournamentsState, registrationsState) { matchId, toursState, regsState ->
+            if (matchId.isNullOrBlank()) return@combine null
+            val tournaments = (toursState as? UiState.Success)?.data.orEmpty()
+            val match = tournaments.firstOrNull { it.id == matchId } ?: return@combine null
+            val regs = (regsState as? UiState.Success)?.data.orEmpty()
+            if (regs.any { it.matchId == match.matchCode || it.matchId == match.id }) matchId else null
+        }.flatMapLatest { authorizedMatchId ->
+            if (authorizedMatchId.isNullOrBlank()) {
+                flowOf(UiState.Success(emptyList()))
+            } else {
+                repository.observeMatchParticipants(currentUserId, authorizedMatchId)
+                    .map<List<MatchParticipant>, UiState<List<MatchParticipant>>> { UiState.Success(it) }
+                    .catch { e -> handleStreamError("participants_$authorizedMatchId", e)?.let { emit(UiState.Error(it)) } }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminMatchParticipantsState: StateFlow<UiState<List<MatchParticipant>>> =
+        combine(hasAdminAccess, _adminSelectedMatchId) { allowed, matchId ->
+            if (allowed) matchId else null
+        }
+            .flatMapLatest { matchId ->
+                if (matchId.isNullOrBlank()) {
+                    flowOf(UiState.Success(emptyList()))
+                } else {
+                    repository.observeMatchParticipants(currentUserId, matchId)
+                        .map<List<MatchParticipant>, UiState<List<MatchParticipant>>> { UiState.Success(it) }
+                        .catch { e -> handleStreamError("admin_participants_$matchId", e)?.let { emit(UiState.Error(it)) } }
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    fun selectMatchForDetail(matchId: String?) {
+        _selectedMatchId.value = matchId
+    }
+
+    fun selectMatchForAdmin(matchId: String?) {
+        _adminSelectedMatchId.value = matchId
+    }
+
+    init {
+        viewModelScope.launch {
+            repository.ensureUserProfile(currentUserId, googleDisplayName, deviceKey)
+                .onFailure { err ->
+                    val msg = err.localizedMessage ?: "Failed to initialize player profile."
+                    if (msg.contains("ডিভাইসটি ব্যান")) {
+                        _deviceBannedMessage.value = msg
+                    }
+                    _messages.tryEmit(msg)
+                }
+        }
+    }
+
+    private fun handleStreamError(tag: String, error: Throwable): String? {
+        val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && error is CancellationException) throw error
+        val root = firestoreError ?: error
+        Log.w(TAG, "Stream error in $tag", root)
+        return root.localizedMessage ?: "Unable to sync live data."
+    }
+
+    fun emitMessage(text: String) {
+        _messages.tryEmit(text)
+    }
+
+    private fun runMutation(successMessage: String, onSuccess: () -> Unit = {}, block: suspend () -> Result<Unit>) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = block()
+            _isBusy.value = false
+            res.onSuccess {
+                _messages.tryEmit(successMessage)
+                onSuccess()
+            }.onFailure {
+                _messages.tryEmit(it.localizedMessage ?: "Action failed. Please try again.")
+            }
+        }
+    }
+
+    fun updateProfile(displayName: String, gamerTag: String, freeFireUid: String, onDone: () -> Unit = {}) =
+        runMutation("Game ID Name সেভ হয়েছে!", onDone) {
+            repository.updateProfileDetails(currentUserId, displayName, gamerTag, freeFireUid)
+        }
+
+    fun toggleShopNotify(enabled: Boolean) =
+        runMutation(if (enabled) "ই-স্পোর্টস শপ অ্যালার্ট চালু হয়েছে।" else "শপ অ্যালার্ট বন্ধ করা হয়েছে।") {
+            repository.setNotifyShop(currentUserId, enabled)
+        }
+
+    fun setNotificationsEnabled(enabled: Boolean) =
+        runMutation(if (enabled) "ম্যাচ নোটিফিকেশন চালু হয়েছে!" else "ম্যাচ নোটিফিকেশন বন্ধ করা হয়েছে।") {
+            repository.setNotificationsEnabled(currentUserId, enabled)
+        }
+
+    fun submitDeposit(
+        playerTag: String,
+        amount: Long?,
+        provider: String,
+        trxId: String,
+        invoiceId: String,
+        onDone: (Boolean) -> Unit,
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repository.submitDepositRequest(currentUserId, playerTag, amount, provider, trxId, invoiceId)
+            _isBusy.value = false
+            res.onSuccess { result ->
+                _messages.tryEmit(
+                    if (result.instantCredited) {
+                        "⚡ ভেরিফাইড ${result.provider} TrxID! আপনার ওয়ালেটে ৳${result.creditedAmount} যোগ হয়েছে!"
+                    } else {
+                        "TrxID ${result.trxId} যাচাইয়ের জন্য পাঠানো হয়েছে। অ্যাডমিন কনফার্ম করলেই ব্যালেন্স যোগ হবে।"
+                    }
+                )
+                onDone(result.instantCredited)
+            }.onFailure {
+                _messages.tryEmit(it.localizedMessage ?: "পেমেন্ট যাচাই করা যায়নি। সঠিক TrxID দিন।")
+            }
+        }
+    }
+
+    fun transferWinningToDeposit(profile: UserProfile, amount: Long, onDone: () -> Unit = {}) =
+        runMutation("উইনিং থেকে ডিপোজিট ব্যালেন্সে ৳$amount ট্রান্সফার হয়েছে!", onDone) {
+            repository.transferWinningToDeposit(currentUserId, profile, amount)
+        }
+
+    fun submitWithdraw(profile: UserProfile, provider: String, walletNumber: String, amount: Long, onDone: () -> Unit) =
+        runMutation("উইথড্র রিকোয়েস্ট পাঠানো হয়েছে! অ্যাডমিন পেমেন্ট পাঠিয়ে দেবেন।", onDone) {
+            repository.submitWithdrawalRequest(currentUserId, profile, provider, walletNumber, amount)
+        }
+
+    fun joinTournament(
+        profile: UserProfile,
+        tournament: Tournament,
+        slotCount: Int,
+        playerNames: List<String>,
+        ffUid: String,
+        onDone: () -> Unit,
+    ) = runMutation(
+        "ম্যাচ #${tournament.matchCode}-এ জয়েন সম্পন্ন! সতর্কতা: যেই স্লটে জয়েন করেছেন অবশ্যই সেই স্লটেই থাকতে হবে, নয়তো কিক মারা হবে।",
+        onDone,
+    ) {
+        repository.joinTournament(currentUserId, profile, tournament, slotCount, playerNames, ffUid)
+    }
+
+    fun sendSupportMessage(playerTag: String, category: String, text: String, onDone: () -> Unit) =
+        runMutation("সাপোর্টে মেসেজ পাঠানো হয়েছে।", onDone) {
+            repository.sendSupportMessage(currentUserId, playerTag, category, text)
+        }
+
+    // --- ADMIN ACTIONS ---
+
+    fun adminApproveRequest(request: WalletRequest, confirmedAmount: Long? = null, onDone: () -> Unit = {}) {
+        val labelAmount = confirmedAmount ?: request.amount
+        runMutation("Approved ${request.parsedType.label} (৳$labelAmount) for ${request.playerTag}.", onDone) {
+            repository.adminApproveRequest(request, confirmedAmount)
+        }
+    }
+
+    fun adminRejectRequest(request: WalletRequest, reason: String) =
+        runMutation("Rejected request for ${request.playerTag}.") {
+            repository.adminRejectRequest(request, reason)
+        }
+
+    fun adminAddIncomingPayment(trxId: String, provider: String, amount: Long, onDone: () -> Unit = {}) =
+        runMutation("Logged $provider TrxID $trxId (৳$amount) for instant claim!", onDone) {
+            repository.adminAddIncomingPayment(trxId, provider, amount)
+        }
+
+    fun adminBroadcastNotification(title: String, message: String, type: String = "ANNOUNCEMENT", matchCode: String = "", onDone: () -> Unit = {}) =
+        runMutation("Notification broadcast sent to all players!", onDone) {
+            repository.adminBroadcastNotification(title, message, type, matchCode)
+        }
+
+    fun adminAdjustUserBalance(targetUser: UserProfile, walletBucket: String, amountDelta: Long, note: String, onDone: () -> Unit = {}) =
+        runMutation(
+            if (amountDelta > 0L) "Added ৳$amountDelta to ${targetUser.gamerTag}'s wallet!"
+            else "Updated ${targetUser.gamerTag}'s wallet balance!",
+            onDone,
+        ) {
+            repository.adminAdjustUserBalance(targetUser, walletBucket, amountDelta, note)
+        }
+
+    fun adminUpdatePlayerDetails(targetUser: UserProfile, displayName: String, gamerTag: String, freeFireUid: String, phone: String, onDone: () -> Unit = {}) =
+        runMutation("Updated ${targetUser.gamerTag}'s account details!", onDone) {
+            repository.adminUpdatePlayerDetails(targetUser, displayName, gamerTag, freeFireUid, phone)
+        }
+
+    fun adminSaveModePreset(preset: ModePrizePreset, onDone: () -> Unit = {}) =
+        runMutation("মোডের প্রাইজ ও এন্ট্রি ফি সেটআপ সেভ হয়েছে!", onDone) {
+            repository.adminSaveModePreset(preset)
+        }
+
+    fun adminCreateTournament(
+        modeId: String,
+        title: String,
+        scheduleLabel: String,
+        mapName: String,
+        matchType: String,
+        totalPrize: Long,
+        perKill: Long,
+        entryFee: Long,
+        maxSlots: Long,
+        roomId: String,
+        roomPassword: String,
+        startAtMillis: Long,
+        rankCount: Int = 5,
+        rankPrizes: List<Long> = emptyList(),
+        saveAsPreset: Boolean = true,
+        onDone: () -> Unit,
+    ) = runMutation("Tournament published live!", onDone) {
+        repository.adminCreateTournament(
+            modeId, title, scheduleLabel, mapName, matchType,
+            totalPrize, perKill, entryFee, maxSlots, roomId, roomPassword, startAtMillis,
+            rankCount, rankPrizes, saveAsPreset,
+        )
+    }
+
+    fun adminUpdateTournament(
+        tournamentId: String,
+        status: TournamentStatus,
+        roomId: String,
+        roomPassword: String,
+        scheduleLabel: String,
+        startAtMillis: Long,
+        onDone: () -> Unit,
+    ) = runMutation("টুর্নামেন্ট আপডেট করা হয়েছে!", onDone) {
+        repository.adminUpdateTournament(tournamentId, status, roomId, roomPassword, scheduleLabel, startAtMillis)
+    }
+
+    fun adminDeleteTournament(tournament: Tournament, onDone: () -> Unit = {}) =
+        runMutation("ম্যাচ #${tournament.matchCode} ডিলিট করা হয়েছে!", onDone) {
+            repository.adminDeleteTournament(tournament.id)
+        }
+
+    fun adminRefundPlayer(tournament: Tournament, participant: MatchParticipant, onDone: () -> Unit = {}) =
+        runMutation("Refunded ${participant.gamerTag} & freed ${participant.slotCount} slot(s)!", onDone) {
+            repository.adminRefundPlayer(tournament, participant)
+        }
+
+    fun adminAddModerator(targetUser: UserProfile, onDone: () -> Unit = {}) =
+        runMutation("${targetUser.gamerTag} কে মডারেটর হিসেবে যুক্ত করা হয়েছে!", onDone) {
+            repository.adminAddModerator(targetUser, userEmail ?: ADMIN_EMAIL)
+        }
+
+    fun adminRemoveModerator(modUid: String, gamerTag: String, onDone: () -> Unit = {}) =
+        runMutation("$gamerTag-এর মডারেটর অ্যাক্সেস বাতিল করা হয়েছে।", onDone) {
+            repository.adminRemoveModerator(modUid)
+        }
+
+    fun adminPaySingleParticipant(
+        tournament: Tournament,
+        participant: MatchParticipant,
+        kills: Long,
+        killBonusOverride: Long? = null,
+        rankPosition: Int,
+        rankPrize: Long,
+        onDone: () -> Unit = {},
+    ) {
+        val killMoney = (killBonusOverride ?: (kills.coerceAtLeast(0L) * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
+        val total = killMoney + rankPrize.coerceAtLeast(0L)
+        val successMsg = if (total > 0L) {
+            "${participant.gamerTag} কে ৳$total উইনিং দেওয়া হয়েছে ও নোটিফিকেশন পাঠানো হয়েছে!"
+        } else {
+            "${participant.gamerTag}-এর 0 কিল / ৳0 রেজাল্ট সেভ হয়েছে!"
+        }
+        runMutation(successMsg, onDone) {
+            repository.adminPaySingleParticipant(tournament, participant, kills, rankPosition, rankPrize, killBonusOverride)
+        }
+    }
+
+    fun adminMarkMatchCompleted(
+        tournament: Tournament,
+        participants: List<MatchParticipant>,
+        onDone: () -> Unit = {},
+    ) = runMutation("ম্যাচ #${tournament.matchCode} সম্পন্ন হয়েছে!", onDone) {
+        repository.adminMarkMatchCompleted(tournament, participants)
+    }
+
+    fun adminSettleMatchResults(
+        tournament: Tournament,
+        settlements: List<PlayerSettlementInput>,
+        onDone: () -> Unit = {},
+    ) = runMutation("ম্যাচ #${tournament.matchCode}-এর রেজাল্ট ও পুরস্কার দেওয়া সম্পন্ন!", onDone) {
+        repository.adminSettleMatchResults(tournament, settlements)
+    }
+
+    fun adminToggleTournamentVisibility(tournament: Tournament, hide: Boolean, onDone: () -> Unit = {}) =
+        runMutation(
+            if (hide) "ম্যাচ #${tournament.matchCode} ইউজারদের কাছ থেকে হাইড করা হয়েছে।"
+            else "ম্যাচ #${tournament.matchCode} আবার সবার জন্য দেখানো হচ্ছে।",
+            onDone,
+        ) {
+            repository.adminToggleTournamentVisibility(tournament.id, hide)
+        }
+
+    fun adminSetUserBan(targetUser: UserProfile, banned: Boolean, reason: String = "", onDone: () -> Unit = {}) =
+        runMutation(
+            if (banned) "${targetUser.gamerTag} এবং এই ফোনটি ব্যান করা হয়েছে।" else "${targetUser.gamerTag} ও ডিভাইসের ব্যান তোলা হয়েছে।",
+            onDone,
+        ) {
+            repository.adminSetUserBan(targetUser, banned, reason)
+        }
+
+    fun adminAwardWinner(tournament: Tournament, winner: UserProfile, prizeAmount: Long, onDone: () -> Unit) =
+        runMutation("${winner.gamerTag} কে ৳$prizeAmount পুরস্কার দেওয়া হয়েছে!", onDone) {
+            repository.adminAwardWinner(tournament, winner, prizeAmount)
+        }
+
+    fun adminSavePaymentConfig(
+        bkashNumber: String,
+        bkashEnabled: Boolean,
+        bkashType: String,
+        nagadNumber: String,
+        nagadEnabled: Boolean,
+        nagadType: String,
+        rocketNumber: String,
+        rocketEnabled: Boolean,
+        rocketType: String,
+        announcement: String,
+        autoDepositEnabled: Boolean,
+        autoDepositMaxLimit: Long,
+        withdrawMaxLimit: Long,
+        telegramSupportUrl: String,
+        depositGuideVideoUrl: String,
+        matchGuideVideoUrl: String,
+        gatewayMode: String = PaymentVerificationMode.MANUAL_ADMIN.name,
+        webhookEndpointUrl: String = "",
+        bkashAutoEnabled: Boolean = false,
+        nagadAutoEnabled: Boolean = false,
+        rocketAutoEnabled: Boolean = false,
+    ) = runMutation("পেমেন্ট নাম্বার, গেটওয়ে ও ভিডিও সেটিংস সেভ হয়েছে!") {
+        repository.adminSavePaymentConfig(
+            bkashNumber = bkashNumber,
+            bkashEnabled = bkashEnabled,
+            bkashType = bkashType,
+            nagadNumber = nagadNumber,
+            nagadEnabled = nagadEnabled,
+            nagadType = nagadType,
+            rocketNumber = rocketNumber,
+            rocketEnabled = rocketEnabled,
+            rocketType = rocketType,
+            announcement = announcement,
+            autoDepositEnabled = autoDepositEnabled,
+            autoDepositMaxLimit = autoDepositMaxLimit,
+            withdrawMaxLimit = withdrawMaxLimit,
+            telegramSupportUrl = telegramSupportUrl,
+            depositGuideVideoUrl = depositGuideVideoUrl,
+            matchGuideVideoUrl = matchGuideVideoUrl,
+            gatewayMode = gatewayMode,
+            webhookEndpointUrl = webhookEndpointUrl,
+            bkashAutoEnabled = bkashAutoEnabled,
+            nagadAutoEnabled = nagadAutoEnabled,
+            rocketAutoEnabled = rocketAutoEnabled,
+        )
+    }
+
+    fun adminReplySupport(targetUserId: String, playerTag: String, category: String, reply: String, onDone: () -> Unit) =
+        runMutation("Reply sent to $playerTag.", onDone) {
+            repository.adminReplySupport(targetUserId, playerTag, category, reply)
+        }
+
+    private companion object {
+        const val TAG = "ArenaVM"
+        const val STOP_TIMEOUT = 5000L
+    }
+}

@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Crisp bKash-style pink origami bird geometric mark -->
+    <path
+        android:fillColor="#E2136E"
+        android:pathData="M24,6 L30,22 L18,19 Z" />
+    <path
+        android:fillColor="#C40F5D"
+        android:pathData="M30,22 L42,20 L27,31 Z" />
+    <path
+        android:fillColor="#E2136E"
+        android:pathData="M18,19 L30,22 L21,36 L8,26 Z" />
+    <path
+        android:fillColor="#F43F8C"
+        android:pathData="M21,36 L27,31 L25,42 Z" />
+    <path
+        android:fillColor="#9D0B4A"
+        android:pathData="M38,16 L43,19 L36,21 Z" />
+</vector>

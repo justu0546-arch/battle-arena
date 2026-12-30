@@ -1,0 +1,6 @@
+{
+  "name": "Battle Arena",
+  "description": "Free Fire esports tournament arena with solo, duo, squad, and Lone Wolf matches, live leaderboards, wallet ledger, room credentials, and 24/7 support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
