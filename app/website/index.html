@@ -917,9 +917,15 @@
           আপনার ফোন থেকে সরাসরি Free Fire ও eFootball টুর্নামেন্টে অংশ নিতে অফিসিয়াল Android APK
           ডাউনলোড করুন অথবা আমাদের সাপোর্ট টিমে যোগাযোগ করুন।
         </p>
-        <div class="hero-cta" style="justify-content: center; margin-bottom: 0;" id="contact">
-          <a class="btn btn-primary" id="finalDownloadBtn" href="#download">APK ডাউনলোড করুন</a>
+        <div class="hero-cta" style="justify-content: center; margin-bottom: 18px;" id="contact">
+          <a class="btn btn-primary" id="finalDownloadBtn" href="https://github.com/justu0546-arch/battle-arena/releases/latest/download/battle-arena.apk" download="battle-arena.apk">সরাসরি APK ডাউনলোড করুন</a>
           <a class="btn btn-outline" id="finalSupportBtn" href="#contact">Telegram সাপোর্ট</a>
+        </div>
+        <div style="max-width: 680px; margin: 0 auto; text-align: left; background: rgba(3, 8, 22, 0.55); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: 14px; padding: 14px 16px; font-size: 0.88rem; color: var(--muted); line-height: 1.65;">
+          <strong style="color: var(--cyan); display: block; margin-bottom: 4px;">ইনস্টল গাইড (Play Store-এর বাইরের সব APK-র সাধারণ নিয়ম):</strong>
+          ১. Chrome-এ <em>“File might be harmful”</em> দেখালে <strong>Download anyway</strong> চাপুন।<br />
+          ২. ফাইল ওপেন করলে <strong>Google Play Protect “Scanning…”</strong> শেষ হওয়ার পর <strong>Install anyway</strong> চাপুন।<br />
+          ৩. ইনস্টল হলে সরাসরি <strong>Battle Arena</strong> ওপেন করুন।
         </div>
       </div>
     </section>
@@ -947,7 +953,7 @@
     // ====== এখানে আপনার নিজের ডোমেইন, APK ও সাপোর্ট লিংক বসান ======
     const SITE_CONFIG = {
       domain: "battlearena.xyz",
-      apkDownloadUrl: "#",     // যেমন: "https://github.com/yourname/battle-arena/releases/latest/download/battle-arena.apk"
+      apkDownloadUrl: "https://github.com/justu0546-arch/battle-arena/releases/latest/download/battle-arena.apk",
       telegramSupportUrl: "#"  // যেমন: "https://t.me/your_support_channel"
     };
     // =================================================================
@@ -1007,6 +1013,14 @@
     }
 
     const resolvedApkUrl = resolveApkUrl();
+    function applyApkLink(el, url, fallbackLabel) {
+      if (url && url !== "#" && url !== "#download") {
+        el.href = url;
+        el.setAttribute("download", "battle-arena.apk");
+        el.removeAttribute("target");
+        if (fallbackLabel) el.textContent = fallbackLabel;
+      }
+    }
     function applyLink(el, url, fallbackLabel) {
       if (url && url !== "#" && url !== "#download") {
         el.href = url;
@@ -1015,9 +1029,9 @@
         if (fallbackLabel) el.textContent = fallbackLabel;
       }
     }
-    applyLink(document.getElementById("downloadNavBtn"), resolvedApkUrl);
-    applyLink(document.getElementById("heroDownloadBtn"), resolvedApkUrl);
-    applyLink(document.getElementById("finalDownloadBtn"), resolvedApkUrl, "APK ডাউনলোড করুন");
+    applyApkLink(document.getElementById("downloadNavBtn"), resolvedApkUrl);
+    applyApkLink(document.getElementById("heroDownloadBtn"), resolvedApkUrl);
+    applyApkLink(document.getElementById("finalDownloadBtn"), resolvedApkUrl, "সরাসরি APK ডাউনলোড করুন");
     applyLink(document.getElementById("supportNavBtn"), SITE_CONFIG.telegramSupportUrl);
     applyLink(document.getElementById("finalSupportBtn"), SITE_CONFIG.telegramSupportUrl);
 

@@ -21,15 +21,28 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
@@ -88,7 +102,11 @@ import com.example.ui.screens.WalletScreen
 import com.example.ui.screens.WithdrawScreen
 import com.example.ui.theme.BattleArenaTheme
 import com.example.ui.viewmodel.ArenaViewModel
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -99,6 +117,7 @@ import kotlinx.coroutines.withContext
 
 private sealed interface RootStage {
     data object Splash : RootStage
+    data object MissingConfig : RootStage
     data object Auth : RootStage
     data class SignedIn(val user: FirebaseUser) : RootStage
 }
@@ -122,6 +141,8 @@ class MainActivity : ComponentActivity() {
             var deviceKey by remember { mutableStateOf("") }
             var splashLogoBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
             var splashTimerDone by remember { mutableStateOf(false) }
+            var firebaseConfigMissing by remember { mutableStateOf(false) }
+            var initAttempt by remember { mutableStateOf(0) }
             var appliedDarkBarStyle by remember { mutableStateOf(true) }
 
             // Defer dynamic system-bar relayout until after initial SurfaceSyncGroup completes
@@ -146,7 +167,8 @@ class MainActivity : ComponentActivity() {
 
             // Wait for first frames to draw & commit before running heavy Firebase/IO initialization
             // so WindowManager SurfaceSyncGroup finishes promptly on cold start.
-            LaunchedEffect(Unit) {
+            LaunchedEffect(initAttempt) {
+                firebaseConfigMissing = false
                 withFrameNanos { }
                 withFrameNanos { }
                 launch(Dispatchers.IO) {
@@ -163,14 +185,35 @@ class MainActivity : ComponentActivity() {
                             splashLogoBitmap = decodedLogo
                         }
                     }
-                    ArenaNotificationHelper.ensureChannel(applicationContext)
-                    val initialUser = Firebase.auth.currentUser
-                    val repo = ArenaRepository(applicationContext)
-                    val computedKey = DeviceIdentity.computeDeviceKey(applicationContext)
+                    runCatching { ArenaNotificationHelper.ensureChannel(applicationContext) }
+                    val computedKey = runCatching {
+                        DeviceIdentity.computeDeviceKey(applicationContext)
+                    }.getOrDefault("")
+                    val firebaseReady = runCatching {
+                        FirebaseApp.getApps(applicationContext).isNotEmpty() ||
+                            FirebaseApp.initializeApp(applicationContext) != null
+                    }.getOrDefault(false)
+                    if (!firebaseReady) {
+                        withContext(Dispatchers.Main) {
+                            deviceKey = computedKey
+                            firebaseConfigMissing = true
+                        }
+                        return@launch
+                    }
+                    val initResult = runCatching {
+                        val initialUser = Firebase.auth.currentUser
+                        val repo = ArenaRepository(applicationContext)
+                        initialUser to repo
+                    }
                     withContext(Dispatchers.Main) {
-                        currentUser = initialUser
                         deviceKey = computedKey
-                        repository = repo
+                        initResult.onSuccess { (user, repo) ->
+                            currentUser = user
+                            repository = repo
+                            firebaseConfigMissing = false
+                        }.onFailure {
+                            firebaseConfigMissing = true
+                        }
                     }
                 }
                 delay(420L)
@@ -184,24 +227,41 @@ class MainActivity : ComponentActivity() {
                     val listener = FirebaseAuth.AuthStateListener { auth ->
                         currentUser = auth.currentUser
                     }
-                    Firebase.auth.addAuthStateListener(listener)
-                    onDispose { Firebase.auth.removeAuthStateListener(listener) }
+                    val registered = runCatching {
+                        Firebase.auth.addAuthStateListener(listener)
+                    }.isSuccess
+                    onDispose {
+                        if (registered) {
+                            runCatching { Firebase.auth.removeAuthStateListener(listener) }
+                        }
+                    }
                 }
             }
 
             BattleArenaTheme(darkTheme = isDarkTheme) {
                 val stage: RootStage = when {
-                    !splashTimerDone || repository == null -> RootStage.Splash
+                    !splashTimerDone -> RootStage.Splash
+                    firebaseConfigMissing -> RootStage.MissingConfig
+                    repository == null -> RootStage.Splash
                     currentUser == null -> RootStage.Auth
                     else -> RootStage.SignedIn(currentUser!!)
                 }
 
                 when (stage) {
                     RootStage.Splash -> ArenaSplashScreen(logoBitmap = splashLogoBitmap)
+                    RootStage.MissingConfig -> MissingFirebaseConfigScreen(
+                        logoBitmap = splashLogoBitmap,
+                        onRetry = {
+                            splashTimerDone = false
+                            initAttempt += 1
+                        },
+                    )
                     RootStage.Auth -> AuthScreen(
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = { scope.launch { themePrefs.setDarkTheme(!isDarkTheme) } },
-                        onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                        onAuthSuccess = {
+                            currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+                        },
                     )
                     is RootStage.SignedIn -> {
                         val activeRepo = repository
@@ -888,3 +948,76 @@ private fun AuthenticatedBattleArena(
         )
     }
 }
+
+@Composable
+private fun MissingFirebaseConfigScreen(
+    logoBitmap: ImageBitmap?,
+    onRetry: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 4.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (logoBitmap != null) {
+                    Image(
+                        bitmap = logoBitmap,
+                        contentDescription = "Battle Arena logo",
+                        modifier = Modifier.size(72.dp),
+                    )
+                }
+                Text(
+                    text = "Battle Arena",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "সার্ভার কনফিগারেশন এখনো যুক্ত করা হয়নি",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "এই APK-তে লাইভ Firebase ফাইল (google-services.json) যুক্ত না থাকায় লগইন ও ডাটাবেস এখন চালু হয়নি। অ্যাডমিন GitHub Secrets-এ GOOGLE_SERVICES_JSON যোগ করে পুনরায় বিল্ড করলেই সবকিছু আগের মতোই চালু হবে।",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("retry_firebase_init_button"),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        text = "আবার চেষ্টা করুন",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
