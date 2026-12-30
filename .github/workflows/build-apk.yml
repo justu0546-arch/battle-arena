@@ -15,27 +15,53 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
+          cache: gradle
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Configure Android SDK & Licenses
+      - name: Configure Android SDK, API 37.0 & Licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
             SDK_DIR="/usr/local/lib/android/sdk"
           fi
+          echo "Using Android SDK at: $SDK_DIR"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMANAGER=$(command -v sdkmanager || find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          echo "sdk.dir=$SDK_DIR" > local.properties
+
+          SDKMANAGER=""
+          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER=$(command -v sdkmanager || find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
           fi
+
+          if [ -n "$SDKMANAGER" ]; then
+            echo "Found sdkmanager: $SDKMANAGER"
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+            set -o pipefail
+            "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
+          else
+            echo "WARNING: sdkmanager not found in $SDK_DIR"
+          fi
+
+          mkdir -p "$SDK_DIR/platforms"
+          if [ -d "$SDK_DIR/platforms/android-37.0" ] && [ ! -e "$SDK_DIR/platforms/android-37" ]; then
+            ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37" || \
+              sudo ln -s "$SDK_DIR/platforms/android-37.0" "$SDK_DIR/platforms/android-37" || true
+          elif [ -d "$SDK_DIR/platforms/android-37" ] && [ ! -e "$SDK_DIR/platforms/android-37.0" ]; then
+            ln -s "$SDK_DIR/platforms/android-37" "$SDK_DIR/platforms/android-37.0" || \
+              sudo ln -s "$SDK_DIR/platforms/android-37" "$SDK_DIR/platforms/android-37.0" || true
+          fi
+
+          ls -la "$SDK_DIR/platforms" || true
+          ls -la "$SDK_DIR/build-tools" || true
 
       - name: Prepare debug signing keystore
         run: |
@@ -44,20 +70,25 @@ jobs:
           elif [ ! -f debug.keystore ]; then
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -keystore debug.keystore -storepass android
 
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Rename APK for clean download URL
-        run: cp app/build/outputs/apk/debug/app-debug.apk battle-arena.apk
+        run: |
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk battle-arena.apk
+          ls -lh battle-arena.apk
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: battle-arena-apk
           path: battle-arena.apk
+          if-no-files-found: error
 
       - name: Publish APK to GitHub Releases (latest)
         uses: softprops/action-gh-release@v2
