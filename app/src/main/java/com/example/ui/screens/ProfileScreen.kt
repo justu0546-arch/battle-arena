@@ -396,7 +396,7 @@ fun ProfileScreen(
                                     border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.4f)),
                                 ) {
                                     Text(
-                                        text = "battlearena.xyz · SYNCED",
+                                        text = "battlearenabd.xyz · SYNCED",
                                         color = ArenaCyan,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFamily,

@@ -250,7 +250,7 @@ fun HomeScreen(
                             )
                         }
                         Text(
-                            text = "battlearena.xyz",
+                            text = "battlearenabd.xyz",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         )

@@ -9,6 +9,6 @@
 3. `app/website/` ফোল্ডারটি (যেখানে `index.html` ও `battle-arena.apk` একসাথে আছে) ড্র্যাগ-অ্যান্ড-ড্রপ করে দিন।
 4. Chrome থেকে সরাসরি ওই ওয়েবসাইট থেকেই APK ডাউনলোড হবে।
 
-## ২. `battlearena.xyz` ডোমেইন চালু করার ধাপ
-- ডোমেইনটি (`battlearena.xyz`) বর্তমানে কেনা/রেজিস্টার করা না থাকলে Cloudflare Registrar, Namecheap বা Porkbun থেকে রেজিস্টার করুন।
-- রেজিস্টার করার পর আপনার হোস্টিং (Cloudflare Pages বা Netlify)-এর **Custom Domain** অপশনে `battlearena.xyz` যোগ করে DNS রেকর্ড দিন — সাথে সাথে `https://battlearena.xyz` এবং সরাসরি `https://battlearena.xyz/battle-arena.apk` চালু হয়ে যাবে।
+## ২. `battlearenabd.xyz` ডোমেইন চালু করার ধাপ
+- ডোমেইনটি (`battlearenabd.xyz`) বর্তমানে কেনা/রেজিস্টার করা না থাকলে Cloudflare Registrar, Namecheap বা Porkbun থেকে রেজিস্টার করুন।
+- রেজিস্টার করার পর আপনার হোস্টিং (Cloudflare Pages বা Netlify)-এর **Custom Domain** অপশনে `battlearenabd.xyz` যোগ করে DNS রেকর্ড দিন — সাথে সাথে `https://battlearenabd.xyz` এবং সরাসরি `https://battlearenabd.xyz/battle-arena.apk` চালু হয়ে যাবে।
