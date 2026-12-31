@@ -205,4 +205,21 @@ class ExampleUnitTest {
         assertEquals(0L, empty.todayWithdraw)
         assertTrue(empty.dailyRows.isEmpty())
     }
+
+    @Test
+    fun googleSignInFailureClassifierDistinguishesUserCancelFromConfigErrors() {
+        assertEquals(null, com.example.ui.auth.classifyGoogleSignInFailure(null))
+        assertEquals(null, com.example.ui.auth.classifyGoogleSignInFailure("   "))
+        assertEquals(null, com.example.ui.auth.classifyGoogleSignInFailure("activity is cancelled by the user."))
+        assertEquals(null, com.example.ui.auth.classifyGoogleSignInFailure("User cancelled"))
+
+        val shaMismatch = com.example.ui.auth.classifyGoogleSignInFailure("[16] Account reauth failed / SHA-1 caller not whitelisted")
+        assertTrue(shaMismatch != null && shaMismatch.contains("DEBUG_KEYSTORE_BASE64"))
+
+        val devError = com.example.ui.auth.classifyGoogleSignInFailure("10: Developer console is not set up correctly")
+        assertTrue(devError != null && devError.contains("SHA-1"))
+
+        val netError = com.example.ui.auth.classifyGoogleSignInFailure("7: Network error while contacting Google Play Services")
+        assertTrue(netError != null && netError.contains("ইন্টারনেট"))
+    }
 }

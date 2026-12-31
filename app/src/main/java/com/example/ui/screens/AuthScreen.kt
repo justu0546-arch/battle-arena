@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
-import com.example.R
 import com.example.ui.auth.GoogleSignInButton
 import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.components.ArenaBrandLogoAnimated
@@ -64,6 +64,7 @@ import com.example.ui.components.arenaCyberBackdrop
 import com.example.ui.theme.ArenaOrange
 import com.example.ui.theme.ArenaPurpleBlob
 import com.example.ui.theme.LocalArenaColors
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
 @Composable
@@ -79,16 +80,26 @@ fun AuthScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Log In, 1 = Create Account
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var autoSignInJob by remember { mutableStateOf<Job?>(null) }
+    var hasUserInteracted by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         delay(1100L)
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager.value,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope,
-        )
+        if (!hasUserInteracted) {
+            autoSignInJob = attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager.value,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope,
+            )
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            autoSignInJob?.cancel()
+        }
     }
 
     Box(
@@ -256,6 +267,11 @@ fun AuthScreen(
                         GoogleSignInButton(
                             label = if (selectedTab == 0) "গুগল দিয়ে লগ ইন করুন" else "গুগল দিয়ে অ্যাকাউন্ট তৈরি করুন",
                             isPrimary = true,
+                            onBeforeSignIn = {
+                                hasUserInteracted = true
+                                autoSignInJob?.cancel()
+                                errorMessage = null
+                            },
                             onAuthSuccess = {
                                 errorMessage = null
                                 onAuthSuccess()

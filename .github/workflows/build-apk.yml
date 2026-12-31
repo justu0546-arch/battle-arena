@@ -76,23 +76,7 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > /tmp/raw_gs.json
-            python3 - <<'PY'
-import json, sys
-raw = open('/tmp/raw_gs.json', 'r', encoding='utf-8', errors='replace').read().strip()
-try:
-    data = json.loads(raw)
-except Exception as e:
-    print(f"::error title=Invalid GOOGLE_SERVICES_JSON Secret::Secret GOOGLE_SERVICES_JSON is not valid JSON ({e}). Paste the full contents of app/google-services.json.")
-    sys.exit(1)
-clients = data.get('client', [])
-pkgs = [c.get('client_info', {}).get('android_client_info', {}).get('package_name') for c in clients]
-if 'com.aistudio.battlearena.kpxrwz' not in pkgs:
-    print(f"::error title=Wrong google-services.json Package::Expected package com.aistudio.battlearena.kpxrwz, found {pkgs}")
-    sys.exit(1)
-with open('app/google-services.json', 'w', encoding='utf-8') as f:
-    json.dump(data, f, indent=2)
-print("Validated and wrote app/google-services.json for project:", data.get('project_info', {}).get('project_id'))
-PY
+            python3 -c "import json, sys; raw = open('/tmp/raw_gs.json', 'r', encoding='utf-8', errors='replace').read().strip(); data = json.loads(raw); clients = data.get('client', []); pkgs = [c.get('client_info', {}).get('android_client_info', {}).get('package_name') for c in clients]; assert 'com.aistudio.battlearena.kpxrwz' in pkgs, f'Expected com.aistudio.battlearena.kpxrwz, got {pkgs}'; json.dump(data, open('app/google-services.json', 'w', encoding='utf-8'), indent=2); print('Validated app/google-services.json for project:', data.get('project_info', {}).get('project_id'))"
             rm -f /tmp/raw_gs.json
             echo "FIREBASE_CONFIGURED=true" >> "$GITHUB_ENV"
           elif [ -f app/google-services.json ]; then
@@ -100,6 +84,8 @@ PY
             echo "FIREBASE_CONFIGURED=true" >> "$GITHUB_ENV"
           else
             echo "::warning title=Missing GOOGLE_SERVICES_JSON Secret::Add GOOGLE_SERVICES_JSON in GitHub Secrets so Firebase Auth & Firestore work in the APK."
+            mkdir -p app/src/debug/res/values
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="default_web_client_id" translatable="false"></string>\n</resources>\n' > app/src/debug/res/values/ci_fallback_web_client.xml
             echo "FIREBASE_CONFIGURED=false" >> "$GITHUB_ENV"
           fi
 
@@ -117,7 +103,17 @@ PY
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
             echo "::warning title=Generated Fallback Keystore::Add DEBUG_KEYSTORE_BASE64 secret so Google Sign-In SHA-1 matches Firebase."
           fi
-          keytool -list -keystore debug.keystore -storepass android | grep -E "Alias|SHA1:|SHA256:" || keytool -list -keystore debug.keystore -storepass android
+          SHA1=$(keytool -list -v -keystore debug.keystore -storepass android | grep -oE '([0-9A-F]{2}:){19}[0-9A-F]{2}' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f' || true)
+          echo "APK Signing SHA-1: ${SHA1}"
+          if [ -f app/google-services.json ] && [ -n "$SHA1" ]; then
+            if grep -qi "$SHA1" app/google-services.json; then
+              echo "SHA1_MATCH=true" >> "$GITHUB_ENV"
+              echo "Keystore SHA-1 matches Firebase google-services.json!"
+            else
+              echo "SHA1_MATCH=false" >> "$GITHUB_ENV"
+              echo "::warning title=SHA-1 Mismatch::Keystore SHA-1 (${SHA1}) is not in app/google-services.json. Add DEBUG_KEYSTORE_BASE64 secret to fix Google Sign-In."
+            fi
+          fi
 
       - name: Build Debug APK
         run: |
@@ -161,6 +157,9 @@ PY
           test -f app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk battle-arena.apk
           ls -lh battle-arena.apk
+          echo "### Battle Arena APK Build Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Firebase Config Bundled:** ${FIREBASE_CONFIGURED:-false}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Google Sign-In SHA-1 Match:** ${SHA1_MATCH:-unknown}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
