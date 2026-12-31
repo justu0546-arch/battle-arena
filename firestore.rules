@@ -399,18 +399,17 @@ service cloud.firestore {
 
     // --- NOTIFICATIONS (Broadcasts & Joined-Player-Only Room ID alerts published by Admin) ---
     match /notifications/{notifId} {
-      allow get: if isSignedIn() && isValidId(notifId) && (
-        isAdmin() ||
-        (resource != null && (
-          existing().visibility == 'PUBLIC' ||
+      allow get: if isValidId(notifId) && (
+        (resource != null && existing().visibility == 'PUBLIC') ||
+        (isSignedIn() && (
+          isAdmin() ||
           (existing().visibility == 'TARGETED' && request.auth.uid in existing().targetUserIds)
         ))
       );
-      allow list: if isSignedIn() && (
+      allow list: if existing().visibility == 'PUBLIC' || (isSignedIn() && (
         isAdmin() ||
-        existing().visibility == 'PUBLIC' ||
         (existing().visibility == 'TARGETED' && request.auth.uid in existing().targetUserIds)
-      );
+      ));
       allow create: if isAdmin() &&
                        isValidId(notifId) &&
                        incoming().keys().hasAll(['title', 'message', 'type', 'visibility', 'createdAt']) &&
@@ -425,14 +424,14 @@ service cloud.firestore {
 
     // --- TOURNAMENTS (Admin creates/manages & can hide from public; joined players keep get access) ---
     match /tournaments/{matchId} {
-      allow get: if isSignedIn() && isValidId(matchId) && (
-        isAdmin() ||
-        (resource != null && (
-          existing().visibility == 'PUBLIC' ||
+      allow get: if isValidId(matchId) && (
+        (resource != null && existing().visibility == 'PUBLIC') ||
+        (isSignedIn() && (
+          isAdmin() ||
           exists(/databases/$(database)/documents/tournaments/$(matchId)/participants/$(request.auth.uid))
         ))
       );
-      allow list: if isSignedIn() && (isAdmin() || existing().visibility == 'PUBLIC');
+      allow list: if existing().visibility == 'PUBLIC' || (isSignedIn() && isAdmin());
 
       allow create: if isAdmin() &&
                        isValidId(matchId) &&
@@ -564,8 +563,8 @@ service cloud.firestore {
 
     // --- PUBLIC LEADERBOARD (Real players only; zero PII) ---
     match /leaderboard/{entryId} {
-      allow get: if isSignedIn() && isValidId(entryId) && (isOwner(entryId) || isAdmin() || (resource != null && existing().visibility == 'PUBLIC'));
-      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow get: if isValidId(entryId) && ((resource != null && existing().visibility == 'PUBLIC') || (isSignedIn() && (isOwner(entryId) || isAdmin())));
+      allow list: if existing().visibility == 'PUBLIC';
 
       allow create: if isSignedIn() &&
                        isValidId(entryId) &&
@@ -589,8 +588,8 @@ service cloud.firestore {
 
     // --- RECENT WINS (Verified real match winners published by Admin) ---
     match /recentWins/{winId} {
-      allow get: if isSignedIn() && isValidId(winId) && (isAdmin() || (resource != null && existing().visibility == 'PUBLIC'));
-      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow get: if isValidId(winId) && ((resource != null && existing().visibility == 'PUBLIC') || (isSignedIn() && isAdmin()));
+      allow list: if existing().visibility == 'PUBLIC';
       allow create: if isAdmin() &&
                        isValidId(winId) &&
                        incoming().keys().hasAll(['userId', 'gamerTag', 'amount', 'modeLabel', 'matchCode', 'visibility', 'createdAt']) &&
@@ -601,7 +600,7 @@ service cloud.firestore {
 
     // --- CONFIG (Live payment numbers, types, auto-deposit, withdraw limit & Telegram link managed by Admin) ---
     match /config/{docId} {
-      allow get: if isSignedIn() && docId == 'payments';
+      allow get: if docId == 'payments';
       allow list: if false;
       allow create, update: if isAdmin() &&
                                docId == 'payments' &&
@@ -613,8 +612,8 @@ service cloud.firestore {
 
     // --- MODE PRIZE PRESETS (Permanent per-mode prize/entry templates managed by Admin) ---
     match /modePresets/{modeId} {
-      allow get: if isSignedIn() && isValidId(modeId);
-      allow list: if isSignedIn();
+      allow get: if isValidId(modeId);
+      allow list: if true;
       allow create, update: if isAdmin() &&
                                isValidId(modeId) &&
                                incoming().keys().hasAll(['modeId', 'entryFee', 'perKill', 'maxSlots', 'mapName', 'matchType', 'rankCount', 'rankPrizes', 'updatedAt']) &&

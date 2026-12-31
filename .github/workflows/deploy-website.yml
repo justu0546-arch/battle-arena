@@ -33,6 +33,10 @@ jobs:
         run: |
           mkdir -p _site
           cp app/website/index.html _site/index.html
+          cp app/website/manifest.webmanifest _site/manifest.webmanifest
+          cp app/website/sw.js _site/sw.js
+          cp app/website/_headers _site/_headers
+          cp -r app/website/icons _site/icons
           gh release download latest -p battle-arena.apk -D _site || echo "::warning::Release APK not found yet; run Build & Publish APK first."
           ls -lh _site/
       - name: Setup Pages

@@ -164,7 +164,7 @@ fun AuthScreen(
                 BattleArenaWordmark(fontSize = 30)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (selectedTab == 0) "টুর্নামেন্ট অ্যারেনায় প্রবেশ করতে সাইন ইন করুন" else "অফিশিয়াল টুর্নামেন্টে খেলে পুরস্কার জিতুন",
+                    text = "টুর্নামেন্ট অ্যারেনায় প্রবেশ করতে সাইন ইন করুন",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -263,13 +263,13 @@ fun AuthScreen(
                                     )
                             },
                             label = "authModeCard",
-                        ) { tab ->
+                        ) { _ ->
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = if (tab == 0) arenaColors.accentGreenContainer else ArenaCyan.copy(alpha = 0.10f),
+                                color = arenaColors.accentGreenContainer,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (tab == 0) arenaColors.accentGreen.copy(alpha = 0.4f) else ArenaCyan.copy(alpha = 0.4f),
+                                    arenaColors.accentGreen.copy(alpha = 0.4f),
                                 ),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -278,24 +278,20 @@ fun AuthScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        imageVector = if (tab == 0) Icons.Rounded.VerifiedUser else Icons.Rounded.CloudDone,
+                                        imageVector = Icons.Rounded.VerifiedUser,
                                         contentDescription = "নিরাপদ গুগল সাইন-ইন",
-                                        tint = if (tab == 0) arenaColors.accentGreen else ArenaCyan,
+                                        tint = arenaColors.accentGreen,
                                         modifier = Modifier.size(22.dp),
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(
-                                            text = if (tab == 0) "ক্লাউড-ভেরিফায়েড ওয়ান-ট্যাপ লগ ইন" else "ইনস্ট্যান্ট নতুন প্লেয়ার অ্যাকাউন্ট",
+                                            text = "ক্লাউড-ভেরিফায়েড ওয়ান-ট্যাপ লগ ইন",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = if (tab == 0) arenaColors.accentGreen else ArenaCyan,
+                                            color = arenaColors.accentGreen,
                                         )
                                         Text(
-                                            text = if (tab == 0) {
-                                                "একবার Google দিয়ে সাইন ইন করলে আপনার ওয়ালেট, উইনিং ও ম্যাচ হিস্ট্রি আজীবন সুরক্ষিত থাকবে। অন্য ফোনেও একই Gmail দিয়ে ঢুকতে পারবেন।"
-                                            } else {
-                                                "আলাদা পাসওয়ার্ড মনে রাখার ঝামেলা নেই — আপনার Gmail দিয়েই অটোমেটিক ইউনিক Player UID তৈরি ও ক্লাউডে সেভ হবে। Google কখনো আপনার পাসওয়ার্ড শেয়ার করে না।"
-                                            },
+                                            text = "একবার Google দিয়ে সাইন ইন করলে আপনার ওয়ালেট, উইনিং ও ম্যাচ হিস্ট্রি আজীবন সুরক্ষিত থাকবে। অন্য ফোনেও একই Gmail দিয়ে ঢুকতে পারবেন।",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )

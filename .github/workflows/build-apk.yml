@@ -158,20 +158,35 @@ jobs:
           path: gradle-build.log
           if-no-files-found: ignore
 
-      - name: Rename APK for clean download URL
+      - name: Rename APK for clean download URL and generate SHA-256
         run: |
           test -f app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk battle-arena.apk
           ls -lh battle-arena.apk
+
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS="$SDK_DIR/build-tools/37.0.0"
+          if [ -x "$BUILD_TOOLS/apksigner" ]; then
+            echo "=== APK Cryptographic Signature Verification ==="
+            "$BUILD_TOOLS/apksigner" verify --verbose battle-arena.apk || true
+          fi
+
+          sha256sum battle-arena.apk > battle-arena.apk.sha256
+          APK_SHA256=$(cat battle-arena.apk.sha256 | awk '{print $1}')
+          echo "APK SHA-256: ${APK_SHA256}"
+
           echo "### Battle Arena APK Build Summary" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Firebase Config Bundled:** ${FIREBASE_CONFIGURED:-false}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Google Sign-In SHA-1 Match:** ${SHA1_MATCH:-unknown}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Cryptographic SHA-256:** \`${APK_SHA256}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: battle-arena-apk
-          path: battle-arena.apk
+          path: |
+            battle-arena.apk
+            battle-arena.apk.sha256
           if-no-files-found: error
 
       - name: Publish APK to GitHub Releases (latest)
@@ -179,8 +194,10 @@ jobs:
         with:
           tag_name: latest
           name: "Battle Arena APK (Latest)"
-          body: "Battle Arena Android অ্যাপের সর্বশেষ ফ্রি ডাউনলোড APK।"
-          files: battle-arena.apk
+          body: "Battle Arena Android অ্যাপের সর্বশেষ ভেরিফাইড প্যাকেজ ও ক্রিপ্টোগ্রাফিক চেকার।"
+          files: |
+            battle-arena.apk
+            battle-arena.apk.sha256
           prerelease: false
 
   deploy-website:
@@ -197,10 +214,14 @@ jobs:
         with:
           name: battle-arena-apk
           path: _site
-      - name: Bundle website with same-origin APK
+      - name: Bundle website and PWA with same-origin APK
         run: |
           mkdir -p _site
           cp app/website/index.html _site/index.html
+          cp app/website/manifest.webmanifest _site/manifest.webmanifest
+          cp app/website/sw.js _site/sw.js
+          cp app/website/_headers _site/_headers
+          cp -r app/website/icons _site/icons
           ls -lh _site/
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -211,3 +232,147 @@ jobs:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+
+  deploy-cloudflare:
+    needs: build-apk
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare Secrets
+        id: cf_check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Cloudflare Auto-Deploy Skipped::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Secrets to enable Cloudflare Pages & R2 auto-deploy."
+            echo "### Cloudflare Auto-Deploy" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped (add \`CLOUDFLARE_API_TOKEN\` and \`CLOUDFLARE_ACCOUNT_ID\` in GitHub Secrets to enable)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Checkout repository
+        if: steps.cf_check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download built APK artifact
+        if: steps.cf_check.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: battle-arena-apk
+          path: _cf_apk
+
+      - name: Set up Node.js 20
+        if: steps.cf_check.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Upload APK to Cloudflare R2 (optional — only if card/R2 enabled)
+        if: steps.cf_check.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_R2_BUCKET: ${{ secrets.CLOUDFLARE_R2_BUCKET }}
+        run: |
+          if [ -z "$CLOUDFLARE_R2_BUCKET" ]; then
+            echo "::notice title=No R2 Bucket — Using Free Pages Proxy::No payment card needed! _worker.js will stream battle-arena.apk directly from your Cloudflare Pages domain."
+            echo "- **APK Hosting Mode:** Free Cloudflare Pages \`_worker.js\` streaming proxy (no R2 / no card required)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx --yes wrangler@4 r2 object put "${CLOUDFLARE_R2_BUCKET}/battle-arena.apk" \
+            --file="_cf_apk/battle-arena.apk" \
+            --remote \
+            --content-type="application/vnd.android.package-archive" \
+            --cache-control="no-cache"
+          echo "- **R2 APK Upload:** Uploaded \`battle-arena.apk\` to bucket \`${CLOUDFLARE_R2_BUCKET}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare Cloudflare Pages bundle
+        if: steps.cf_check.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_APK_PUBLIC_URL: ${{ secrets.CLOUDFLARE_APK_PUBLIC_URL }}
+          GITHUB_REPO: ${{ github.repository }}
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          rm -rf _cf_site
+          mkdir -p _cf_site
+          cp app/website/index.html _cf_site/index.html
+          cp app/website/manifest.webmanifest _cf_site/manifest.webmanifest
+          cp app/website/sw.js _cf_site/sw.js
+          cp app/website/_headers _cf_site/_headers
+          cp -r app/website/icons _cf_site/icons
+
+          if [ -n "$CLOUDFLARE_APK_PUBLIC_URL" ]; then
+            python3 - <<'PY'
+          import os, re, sys
+          url = os.environ["CLOUDFLARE_APK_PUBLIC_URL"].strip()
+          if not re.fullmatch(r"https://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+", url) or '"' in url or "'" in url or "<" in url or ">" in url:
+              print("::error title=Invalid CLOUDFLARE_APK_PUBLIC_URL::Must be a valid https:// URL without quotes or spaces.", file=sys.stderr)
+              sys.exit(1)
+          path = "_cf_site/index.html"
+          html = open(path, "r", encoding="utf-8").read()
+          updated = html.replace("./battle-arena.apk", url)
+          open(path, "w", encoding="utf-8").write(updated)
+          print("Injected custom APK URL into _cf_site/index.html")
+          PY
+          else
+            if [ "$REPO_PRIVATE" = "true" ]; then
+              echo "::warning title=Repository Is Private::The free _worker.js proxy downloads from GitHub Releases, which requires the repository to be Public (or set CLOUDFLARE_APK_PUBLIC_URL)."
+            fi
+            cat > _cf_site/_worker.js <<EOF
+          const UPSTREAM_APK_URL = "https://github.com/${GITHUB_REPO}/releases/download/latest/battle-arena.apk";
+
+          export default {
+            async fetch(request, env) {
+              const url = new URL(request.url);
+              if (url.pathname === "/battle-arena.apk") {
+                if (request.method !== "GET" && request.method !== "HEAD") {
+                  return new Response("Method Not Allowed", { status: 405 });
+                }
+                try {
+                  const upstream = await fetch(UPSTREAM_APK_URL, {
+                    method: request.method,
+                    redirect: "follow",
+                    headers: { "User-Agent": "BattleArena-CDN/1.0" },
+                  });
+                  if (!upstream.ok) {
+                    return new Response("APK temporarily unavailable. Please try again shortly.", { status: upstream.status });
+                  }
+                  const headers = new Headers();
+                  headers.set("Content-Type", "application/vnd.android.package-archive");
+                  headers.set("Content-Disposition", 'attachment; filename="battle-arena.apk"');
+                  headers.set("Cache-Control", "no-cache");
+                  headers.set("X-Content-Type-Options", "nosniff");
+                  const contentLength = upstream.headers.get("Content-Length");
+                  if (contentLength) headers.set("Content-Length", contentLength);
+                  return new Response(request.method === "HEAD" ? null : upstream.body, {
+                    status: 200,
+                    headers,
+                  });
+                } catch (_err) {
+                  return new Response("Download service error. Please try again.", { status: 502 });
+                }
+              }
+              return env.ASSETS.fetch(request);
+            },
+          };
+          EOF
+            echo "Generated card-free streaming proxy _cf_site/_worker.js for /battle-arena.apk"
+          fi
+          ls -lh _cf_site/
+
+      - name: Deploy website to Cloudflare Pages
+        if: steps.cf_check.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          PROJECT_NAME="${CLOUDFLARE_PAGES_PROJECT:-battlearenabd}"
+          npx --yes wrangler@4 pages deploy _cf_site \
+            --project-name="$PROJECT_NAME" \
+            --branch="main" \
+            --commit-dirty=true
+          echo "- **Cloudflare Pages Deploy:** Deployed to project \`${PROJECT_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
+

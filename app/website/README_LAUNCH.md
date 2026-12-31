@@ -12,3 +12,14 @@
 ## ২. `battlearenabd.xyz` ডোমেইন চালু করার ধাপ
 - ডোমেইনটি (`battlearenabd.xyz`) বর্তমানে কেনা/রেজিস্টার করা না থাকলে Cloudflare Registrar, Namecheap বা Porkbun থেকে রেজিস্টার করুন।
 - রেজিস্টার করার পর আপনার হোস্টিং (Cloudflare Pages বা Netlify)-এর **Custom Domain** অপশনে `battlearenabd.xyz` যোগ করে DNS রেকর্ড দিন — সাথে সাথে `https://battlearenabd.xyz` এবং সরাসরি `https://battlearenabd.xyz/battle-arena.apk` চালু হয়ে যাবে।
+
+## ৩. GitHub → Cloudflare অটো-ডিপ্লয় (কোনো কার্ড/R2 ছাড়াই সম্পূর্ণ ফ্রি!)
+GitHub রিপোজিটরির **Settings → Secrets and variables → Actions**-এ শুধু নিচের **৩টি Secret** যোগ করুন (R2 বা কার্ড ভেরিফিকেশন লাগবে না):
+- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare ড্যাশবোর্ডের Account ID
+- `CLOUDFLARE_API_TOKEN` — permission: **Account → Cloudflare Pages → Edit**
+- `CLOUDFLARE_PAGES_PROJECT` — Pages প্রোজেক্টের নাম (যেমন: `battlearenabd`)
+
+এরপর প্রতিবার পুশ করলেই ওয়েবসাইট ও ৩২ MB APK (`_worker.js` স্ট্রিমিং প্রক্সির মাধ্যমে আপনার নিজের `.pages.dev` লিংকেই, কোনো GitHub লিংক দেখানো ছাড়া) অটোমেটিক আপডেট হবে। *(নোট: এর জন্য GitHub রিপোজিটরিটি Public রাখা জরুরি।)*
+
+*(ঐচ্ছিক)* ভবিষ্যতে R2 বাকেট চালু করলে `CLOUDFLARE_R2_BUCKET` এবং `CLOUDFLARE_APK_PUBLIC_URL` যোগ করলেই অটোমেটিক R2-তে সুইচ করবে।
+
