@@ -1,6 +1,12 @@
 name: Deploy Battle Arena Website
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/website/**"
+      - "index.html"
   workflow_dispatch:
 
 permissions:
@@ -21,12 +27,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Bundle website and latest APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site
+          cp app/website/index.html _site/index.html
+          gh release download latest -p battle-arena.apk -D _site || echo "::warning::Release APK not found yet; run Build & Publish APK first."
+          ls -lh _site/
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload website artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "app/website"
+          path: "_site"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

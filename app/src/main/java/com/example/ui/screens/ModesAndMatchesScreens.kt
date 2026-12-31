@@ -83,6 +83,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -107,8 +108,11 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.FuturisticMatchTimerBoard
 import com.example.ui.components.LiveMatchCountdownPill
 import com.example.ui.components.LivePulseDot
+import com.example.ui.components.ProofUploadReminderBanner
+import com.example.ui.components.SlotKickWarningBanner
 import com.example.ui.components.WalletBalancePill
 import com.example.ui.components.arenaCyberBackdrop
+import com.example.ui.components.rememberArenaClockMillis
 import com.example.ui.theme.ArenaAmberPillBg
 import com.example.ui.theme.ArenaAmberPillText
 import com.example.ui.theme.ArenaBluePillBg
@@ -352,6 +356,9 @@ fun MatchListScreen(
     var prizeDialogMatch by remember { mutableStateOf<Tournament?>(null) }
     var joinDialogMatch by remember { mutableStateOf<Tournament?>(null) }
 
+    val registrationsByMatchId = remember(registrations) {
+        registrations.associateBy { it.matchId }
+    }
     val joinedMatchCodes = remember(registrations) {
         registrations.map { it.matchId }.toSet()
     }
@@ -474,13 +481,19 @@ fun MatchListScreen(
                 )
             }
         } else {
+            val hasActiveCountdown = remember(selectedTab, modeMatches) {
+                selectedTab == 0 && modeMatches.any { it.parsedStatus == TournamentStatus.OPEN && it.startAtMillis > 0L }
+            }
+            val nowMillis = rememberArenaClockMillis(enabled = hasActiveCountdown)
+
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(modeMatches, key = { it.id }) { match ->
-                    val alreadyJoined = match.matchCode in joinedMatchCodes || match.id in joinedMatchCodes
+                    val myReg = registrationsByMatchId[match.matchCode] ?: registrationsByMatchId[match.id]
+                    val alreadyJoined = myReg != null || match.matchCode in joinedMatchCodes || match.id in joinedMatchCodes
                     val canDirectJoin = !alreadyJoined &&
                         match.parsedStatus == TournamentStatus.OPEN &&
                         !match.isFull
@@ -488,6 +501,8 @@ fun MatchListScreen(
                         mode = mode,
                         tournament = match,
                         alreadyJoined = alreadyJoined,
+                        joinedSlotNumber = myReg?.slotNumber,
+                        nowMillis = nowMillis,
                         onCardClick = { onOpenMatchDetail(match) },
                         onRoomClick = { roomDialogMatch = match },
                         onPrizeClick = { prizeDialogMatch = match },
@@ -501,10 +516,12 @@ fun MatchListScreen(
     }
 
     roomDialogMatch?.let { match ->
-        val joined = match.matchCode in joinedMatchCodes || match.id in joinedMatchCodes
+        val myReg = registrationsByMatchId[match.matchCode] ?: registrationsByMatchId[match.id]
+        val joined = myReg != null || match.matchCode in joinedMatchCodes || match.id in joinedMatchCodes
         RoomCredentialsDialog(
             tournament = match,
             hasAccess = joined,
+            joinedSlotNumber = myReg?.slotNumber,
             onDismiss = { roomDialogMatch = null },
             onCopy = onCopyToast,
         )
@@ -539,6 +556,8 @@ private fun TournamentCard(
     mode: GameMode,
     tournament: Tournament,
     alreadyJoined: Boolean,
+    joinedSlotNumber: Long? = null,
+    nowMillis: Long,
     onCardClick: () -> Unit,
     onRoomClick: () -> Unit,
     onPrizeClick: () -> Unit,
@@ -546,7 +565,12 @@ private fun TournamentCard(
 ) {
     val arenaColors = LocalArenaColors.current
     val isDark = arenaColors.isDark
-    val progress = if (tournament.maxSlots <= 0L) 0f else (tournament.joinedCount.toFloat() / tournament.maxSlots.toFloat()).coerceIn(0f, 1f)
+    val targetProgress = if (tournament.maxSlots <= 0L) 0f else (tournament.joinedCount.toFloat() / tournament.maxSlots.toFloat()).coerceIn(0f, 1f)
+    val progress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = 450),
+        label = "slotProgress_${tournament.id}",
+    )
     val isCompleted = tournament.parsedStatus == TournamentStatus.COMPLETED
     val isPlaying = tournament.parsedStatus == TournamentStatus.PLAYING
     val neededPlayers = (tournament.maxSlots - tournament.joinedCount).coerceAtLeast(0L)
@@ -621,7 +645,7 @@ private fun TournamentCard(
     ) {
         Column {
             AnimatedVisibility(
-                visible = alreadyJoined,
+                visible = alreadyJoined && !isCompleted,
                 enter = fadeIn(tween(240)) + expandVertically(tween(260)),
             ) {
                 Box(
@@ -643,7 +667,11 @@ private fun TournamentCard(
                             LivePulseDot(color = Color(0xFF34D399), modifier = Modifier.size(7.dp))
                             Spacer(Modifier.width(7.dp))
                             Text(
-                                text = "✓ JOINED · SLOT RESERVED",
+                                text = if (joinedSlotNumber != null && joinedSlotNumber > 0L) {
+                                    "✓ JOINED · স্লট #$joinedSlotNumber"
+                                } else {
+                                    "✓ JOINED · SLOT RESERVED"
+                                },
                                 color = Color(0xFFFDE68A),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = JetBrainsMonoFamily,
@@ -663,6 +691,23 @@ private fun TournamentCard(
                             ),
                         )
                     }
+                }
+            }
+            if (alreadyJoined && !isCompleted && !ArenaCatalog.isEFootballMode(mode.id)) {
+                Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
+                    SlotKickWarningBanner(
+                        slotNumber = joinedSlotNumber,
+                        isDark = isDark,
+                        compact = true,
+                    )
+                }
+            }
+            if (alreadyJoined && !isCompleted && !ArenaCatalog.isBrMode(mode.id)) {
+                Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+                    ProofUploadReminderBanner(
+                        isDark = isDark,
+                        compact = true,
+                    )
                 }
             }
 
@@ -861,22 +906,28 @@ private fun TournamentCard(
                         Button(
                             onClick = onJoinClick,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ctaContainerColor),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isCompleted) Color(0xFFD97706) else ctaContainerColor,
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("join_match_${tournament.matchCode}"),
                         ) {
                             Icon(
-                                imageVector = if (alreadyJoined) Icons.Rounded.CheckCircle else Icons.Rounded.Add,
+                                imageVector = when {
+                                    isCompleted -> Icons.Rounded.EmojiEvents
+                                    alreadyJoined -> Icons.Rounded.CheckCircle
+                                    else -> Icons.Rounded.Add
+                                },
                                 contentDescription = null,
                                 modifier = Modifier.size(17.dp),
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = when {
+                                    isCompleted -> "অফিসিয়াল রেজাল্ট দেখুন"
                                     alreadyJoined -> "জয়েন করা হয়েছে · বিস্তারিত দেখুন"
-                                    isCompleted -> "ফলাফল দেখুন"
                                     isPlaying -> "রেজিস্ট্রেশন বন্ধ"
                                     tournament.isFull -> "সিট পূর্ণ · দেখুন"
                                     tournament.entryFee == 0L -> "ফ্রি জয়েন করুন"
@@ -891,31 +942,33 @@ private fun TournamentCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Button(
-                                onClick = onRoomClick,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (alreadyJoined) Color(0xFF064E3B) else Color(0xFF0F172A),
-                                ),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (alreadyJoined) Color(0xFFFDE68A).copy(alpha = 0.7f) else Color(0xFF334155),
-                                ),
-                                modifier = Modifier.weight(1f).height(48.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (alreadyJoined) Icons.Rounded.Key else Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = if (alreadyJoined) Color(0xFFFDE68A) else Color(0xFFFF5500),
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = if (alreadyJoined) "ROOM UNLOCKED" else "ROOM ID",
-                                    color = if (alreadyJoined) Color(0xFFFDE68A) else Color.White,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                )
+                            if (!isCompleted) {
+                                Button(
+                                    onClick = onRoomClick,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (alreadyJoined) Color(0xFF064E3B) else Color(0xFF0F172A),
+                                    ),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (alreadyJoined) Color(0xFFFDE68A).copy(alpha = 0.7f) else Color(0xFF334155),
+                                    ),
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (alreadyJoined) Icons.Rounded.Key else Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = if (alreadyJoined) Color(0xFFFDE68A) else Color(0xFFFF5500),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (alreadyJoined) "ROOM UNLOCKED" else "ROOM ID",
+                                        color = if (alreadyJoined) Color(0xFFFDE68A) else Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                             Button(
                                 onClick = onPrizeClick,
@@ -933,12 +986,13 @@ private fun TournamentCard(
                 }
             }
 
-            // Bottom Full-Width Classic Championship Countdown Strip
+            // Bottom Full-Width Classic Championship Countdown Strip (uses hoisted 1Hz clock)
             FuturisticMatchTimerBoard(
                 startAtMillis = tournament.startAtMillis,
                 status = tournament.parsedStatus,
                 winnerTag = tournament.winnerTag,
                 winnerPrize = tournament.winnerPrize,
+                nowMillis = nowMillis,
                 compact = true,
             )
         }
@@ -978,6 +1032,7 @@ private fun MetricCol(
 private fun RoomCredentialsDialog(
     tournament: Tournament,
     hasAccess: Boolean,
+    joinedSlotNumber: Long? = null,
     onDismiss: () -> Unit,
     onCopy: (String) -> Unit,
 ) {
@@ -1064,6 +1119,20 @@ private fun RoomCredentialsDialog(
                     }
 
                     LiveMatchCountdownPill(startAtMillis = tournament.startAtMillis, status = tournament.parsedStatus)
+
+                    if (hasAccess && !ArenaCatalog.isEFootballMode(tournament.modeId)) {
+                        SlotKickWarningBanner(
+                            slotNumber = joinedSlotNumber,
+                            isDark = true,
+                            compact = true,
+                        )
+                    }
+                    if (hasAccess && !ArenaCatalog.isBrMode(tournament.modeId)) {
+                        ProofUploadReminderBanner(
+                            isDark = true,
+                            compact = true,
+                        )
+                    }
 
                     if (!hasAccess) {
                         Surface(

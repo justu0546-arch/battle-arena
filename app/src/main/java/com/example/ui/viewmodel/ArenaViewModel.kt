@@ -16,6 +16,7 @@ import com.example.data.model.PaymentConfig
 import com.example.data.model.PaymentVerificationMode
 import com.example.data.model.PlayerSettlementInput
 import com.example.data.model.RecentWin
+import com.example.data.model.SquadMemberResult
 import com.example.data.model.SupportMessage
 import com.example.data.model.Tournament
 import com.example.data.model.TournamentStatus
@@ -208,9 +209,10 @@ class ArenaViewModel(
         combine(_selectedMatchId, tournamentsState, registrationsState) { matchId, toursState, regsState ->
             if (matchId.isNullOrBlank()) return@combine null
             val tournaments = (toursState as? UiState.Success)?.data.orEmpty()
-            val match = tournaments.firstOrNull { it.id == matchId } ?: return@combine null
+            val match = tournaments.firstOrNull { it.id == matchId || it.matchCode == matchId } ?: return@combine null
             val regs = (regsState as? UiState.Success)?.data.orEmpty()
-            if (regs.any { it.matchId == match.matchCode || it.matchId == match.id }) matchId else null
+            val hasJoined = regs.any { it.matchId == match.matchCode || it.matchId == match.id }
+            if (hasJoined || match.parsedStatus == TournamentStatus.COMPLETED) match.id else null
         }.flatMapLatest { authorizedMatchId ->
             if (authorizedMatchId.isNullOrBlank()) {
                 flowOf(UiState.Success(emptyList()))
@@ -237,6 +239,92 @@ class ArenaViewModel(
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val selectedMatchProofsState: StateFlow<UiState<List<com.example.data.model.MatchProof>>> =
+        combine(_selectedMatchId, tournamentsState, registrationsState) { matchId, toursState, regsState ->
+            if (matchId.isNullOrBlank()) return@combine null
+            val tournaments = (toursState as? UiState.Success)?.data.orEmpty()
+            val match = tournaments.firstOrNull { it.id == matchId || it.matchCode == matchId } ?: return@combine null
+            val regs = (regsState as? UiState.Success)?.data.orEmpty()
+            val hasJoined = regs.any { it.matchId == match.matchCode || it.matchId == match.id }
+            if (hasJoined) match.id else null
+        }.flatMapLatest { authorizedMatchId ->
+            if (authorizedMatchId.isNullOrBlank()) {
+                flowOf(UiState.Success(emptyList()))
+            } else {
+                repository.observeMatchProofs(currentUserId, authorizedMatchId)
+                    .map<List<com.example.data.model.MatchProof>, UiState<List<com.example.data.model.MatchProof>>> { UiState.Success(it) }
+                    .catch { e -> handleStreamError("match_proofs_$authorizedMatchId", e)?.let { emit(UiState.Error(it)) } }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminMatchProofsState: StateFlow<UiState<List<com.example.data.model.MatchProof>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) repository.observeAllMatchProofsForAdmin(currentUserId) else flowOf(emptyList())
+        }
+            .map<List<com.example.data.model.MatchProof>, UiState<List<com.example.data.model.MatchProof>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("admin_match_proofs", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    fun submitMatchProof(
+        matchId: String,
+        matchTitle: String,
+        userId: String,
+        gamerTag: String,
+        slotNumber: Long,
+        base64Image: String,
+        note: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("ম্যাচ স্ক্রিনশট সফলভাবে সাবমিট করা হয়েছে!", onDone) {
+        repository.submitMatchProof(matchId, matchTitle, userId, gamerTag, slotNumber, base64Image, note)
+    }
+
+    fun adminReviewMatchProof(
+        matchId: String,
+        proofId: String,
+        newStatus: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("স্ক্রিনশট প্রুফ স্ট্যাটাস আপডেট করা হয়েছে: $newStatus", onDone) {
+        repository.adminReviewMatchProof(matchId, proofId, newStatus)
+    }
+
+    fun adminDeleteMatchProof(
+        matchId: String,
+        proofId: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("স্ক্রিনশট প্রুফ মুছে ফেলা হয়েছে।", onDone) {
+        repository.adminDeleteMatchProof(matchId, proofId)
+    }
+
+    fun adminPurgeExpiredMatchProofs(
+        silent: Boolean = true,
+        onDone: (Int) -> Unit = {},
+    ) {
+        if (!hasAdminAccess.value) return
+        viewModelScope.launch {
+            val result = repository.adminPurgeExpiredMatchProofs()
+            result.onSuccess { count ->
+                if (!silent && count > 0) {
+                    _messages.emit("২৪ ঘণ্টার পুরনো $count টি স্ক্রিনশট অটো-ডিলিট হয়েছে।")
+                } else if (!silent) {
+                    _messages.emit("২৪ ঘণ্টার পুরনো কোনো স্ক্রিনশট পাওয়া যায়নি।")
+                }
+                onDone(count)
+            }.onFailure { err ->
+                if (!silent) {
+                    _messages.emit(err.message ?: "পুরনো স্ক্রিনশট ডিলিট করা যায়নি।")
+                }
+            }
+        }
+    }
+
+    fun adminDeleteAllMatchProofs(
+        onDone: () -> Unit = {},
+    ) = runMutation("সব স্ক্রিনশট প্রুফ সফলভাবে রিসেট করা হয়েছে!", onDone) {
+        repository.adminDeleteAllMatchProofs().map { }
+    }
+
     fun selectMatchForDetail(matchId: String?) {
         _selectedMatchId.value = matchId
     }
@@ -246,7 +334,7 @@ class ArenaViewModel(
     }
 
     init {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             repository.ensureUserProfile(currentUserId, googleDisplayName, deviceKey)
                 .onFailure { err ->
                     val msg = err.localizedMessage ?: "Failed to initialize player profile."
@@ -464,17 +552,31 @@ class ArenaViewModel(
         killBonusOverride: Long? = null,
         rankPosition: Int,
         rankPrize: Long,
+        memberSettlements: List<SquadMemberResult> = emptyList(),
         onDone: () -> Unit = {},
     ) {
-        val killMoney = (killBonusOverride ?: (kills.coerceAtLeast(0L) * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
-        val total = killMoney + rankPrize.coerceAtLeast(0L)
+        val effectiveKills = if (memberSettlements.isNotEmpty()) memberSettlements.sumOf { it.kills } else kills
+        val killMoney = (killBonusOverride ?: (effectiveKills.coerceAtLeast(0L) * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
+        val total = if (memberSettlements.isNotEmpty()) {
+            memberSettlements.sumOf { it.reward }.coerceAtLeast(0L)
+        } else {
+            killMoney + rankPrize.coerceAtLeast(0L)
+        }
         val successMsg = if (total > 0L) {
             "${participant.gamerTag} কে ৳$total উইনিং দেওয়া হয়েছে ও নোটিফিকেশন পাঠানো হয়েছে!"
         } else {
             "${participant.gamerTag}-এর 0 কিল / ৳0 রেজাল্ট সেভ হয়েছে!"
         }
         runMutation(successMsg, onDone) {
-            repository.adminPaySingleParticipant(tournament, participant, kills, rankPosition, rankPrize, killBonusOverride)
+            repository.adminPaySingleParticipant(
+                tournament = tournament,
+                participant = participant,
+                kills = kills,
+                rankPosition = rankPosition,
+                rankPrize = rankPrize,
+                killBonusOverride = killBonusOverride,
+                memberSettlements = memberSettlements,
+            )
         }
     }
 

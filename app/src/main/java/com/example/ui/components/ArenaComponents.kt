@@ -1,10 +1,12 @@
 package com.example.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -60,6 +62,8 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -198,24 +202,32 @@ fun ArenaBrandLogoAnimated(
         Brush.linearGradient(colors = listOf(ArenaCyan, ArenaGold, ArenaOrange))
     }
 
-    var motionReady by remember(animated) { mutableStateOf(false) }
-    if (animated) {
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            delay(220L)
-            motionReady = true
-        }
-    }
-
-    if (!animated || !motionReady) {
+    if (!animated || !showCornerBrackets) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = modifier.size(outerSize),
+            modifier = modifier
+                .size(outerSize)
+                .drawWithCache {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val auraBrush = Brush.radialGradient(
+                        colors = listOf(
+                            ArenaCyan.copy(alpha = 0.28f),
+                            ArenaOrange.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(cx, cy),
+                        radius = size.width * 0.54f,
+                    )
+                    onDrawBehind {
+                        drawCircle(brush = auraBrush, radius = size.width * 0.54f)
+                    }
+                },
         ) {
             Surface(
                 shape = RoundedCornerShape(cornerRadius),
                 color = Color(0xFF041028),
-                border = BorderStroke(if (sizeDp >= 64) 2.dp else 1.2.dp, staticMetallicBorder),
+                border = BorderStroke(if (sizeDp >= 64) 2.dp else 1.25.dp, staticMetallicBorder),
                 modifier = Modifier.size(sizeDp.dp),
             ) {
                 ArenaLocalImage(
@@ -243,14 +255,14 @@ fun ArenaBrandLogoAnimated(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(if (showCornerBrackets) 8000 else 5800, easing = LinearEasing),
+            animation = tween(8000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "brandBracketSpin",
     )
     val pulseGlow by transition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.03f,
+        initialValue = 0.975f,
+        targetValue = 1.025f,
         animationSpec = infiniteRepeatable(
             animation = tween(1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -258,7 +270,7 @@ fun ArenaBrandLogoAnimated(
         label = "brandPulse",
     )
     val auraAlpha by transition.animateFloat(
-        initialValue = 0.24f,
+        initialValue = 0.28f,
         targetValue = 0.56f,
         animationSpec = infiniteRepeatable(
             animation = tween(1800, easing = FastOutSlowInEasing),
@@ -266,140 +278,6 @@ fun ArenaBrandLogoAnimated(
         ),
         label = "brandAuraAlpha",
     )
-
-    if (!showCornerBrackets) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = modifier.size(outerSize),
-        ) {
-            // Layer 1: Static radial aura modulated purely via GPU alpha
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = auraAlpha }
-                    .drawWithCache {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val auraBrush = Brush.radialGradient(
-                            colors = listOf(
-                                ArenaCyan.copy(alpha = 0.55f),
-                                ArenaOrange.copy(alpha = 0.22f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(cx, cy),
-                            radius = size.width * 0.52f,
-                        )
-                        onDrawBehind {
-                            drawCircle(brush = auraBrush, radius = size.width * 0.52f)
-                        }
-                    },
-            )
-            // Layer 2: Outer orbital arc rotated purely via GPU rotationZ
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { rotationZ = bracketPhase }
-                    .drawWithCache {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val arcStroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
-                        val sweepPrimary = Brush.sweepGradient(
-                            colors = listOf(
-                                ArenaCyan,
-                                Color.Transparent,
-                                ArenaGold,
-                                Color.Transparent,
-                                ArenaOrange,
-                                ArenaCyan,
-                            ),
-                            center = Offset(cx, cy),
-                        )
-                        onDrawBehind {
-                            drawArc(
-                                brush = sweepPrimary,
-                                startAngle = 0f,
-                                sweepAngle = 290f,
-                                useCenter = false,
-                                style = arcStroke,
-                            )
-                        }
-                    },
-            )
-            // Layer 3: Inner counter-rotating orbital arc rotated purely via GPU rotationZ
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp)
-                    .graphicsLayer { rotationZ = -bracketPhase * 1.25f }
-                    .drawWithCache {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val innerStroke = Stroke(width = 1.15.dp.toPx(), cap = StrokeCap.Round)
-                        val sweepSecondary = Brush.sweepGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                ArenaCyan.copy(alpha = 0.78f),
-                                Color.Transparent,
-                                ArenaGold.copy(alpha = 0.7f),
-                                Color.Transparent,
-                            ),
-                            center = Offset(cx, cy),
-                        )
-                        onDrawBehind {
-                            drawArc(
-                                brush = sweepSecondary,
-                                startAngle = 40f,
-                                sweepAngle = 240f,
-                                useCenter = false,
-                                style = innerStroke,
-                            )
-                        }
-                    },
-            )
-            // Layer 4: Core logo crest with GPU scale & translated sheen strip
-            Surface(
-                shape = RoundedCornerShape(cornerRadius),
-                color = Color(0xFF041028),
-                border = BorderStroke(if (sizeDp >= 64) 2.dp else 1.2.dp, staticMetallicBorder),
-                modifier = Modifier
-                    .size(sizeDp.dp)
-                    .graphicsLayer {
-                        scaleX = pulseGlow
-                        scaleY = pulseGlow
-                    },
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    ArenaLocalImage(
-                        resId = R.drawable.img_battle_arena_logo,
-                        contentDescription = "Battle Arena crest",
-                        decodeSizePx = 160,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                translationX = sheenProgress * size.width
-                            }
-                            .drawWithCache {
-                                val sheenBrush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = 0.26f),
-                                        ArenaCyan.copy(alpha = 0.16f),
-                                        Color.Transparent,
-                                    ),
-                                    start = Offset(0f, 0f),
-                                    end = Offset(size.width * 0.55f, size.height),
-                                )
-                                onDrawBehind { drawRect(brush = sheenBrush) }
-                            },
-                    )
-                }
-            }
-        }
-        return
-    }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -995,6 +873,16 @@ fun ArenaBottomBar(
         ) {
             BottomNavTab.entries.forEach { tab ->
                 val isSelected = tab == selectedTab
+                val indicatorWidth by animateDpAsState(
+                    targetValue = if (isSelected) 30.dp else 0.dp,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                    label = "navBarWidth_${tab.name}",
+                )
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelected) arenaColors.accentOrangeSoft else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "navBarPill_${tab.name}",
+                )
                 val icon = when (tab) {
                     BottomNavTab.SHOP -> if (isSelected) Icons.Rounded.ShoppingBag else Icons.Outlined.ShoppingBag
                     BottomNavTab.HOME -> if (isSelected) Icons.Rounded.SportsEsports else Icons.Outlined.Home
@@ -1010,7 +898,7 @@ fun ArenaBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(28.dp)
+                            .width(indicatorWidth)
                             .height(3.dp)
                             .clip(CircleShape)
                             .background(if (isSelected) ArenaOrange else Color.Transparent),
@@ -1021,9 +909,7 @@ fun ArenaBottomBar(
                             .width(56.dp)
                             .height(32.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isSelected) arenaColors.accentOrangeSoft else Color.Transparent
-                            ),
+                            .background(pillBg),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -2268,6 +2154,144 @@ fun ArenaSplashScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFFCBD5E1),
             )
+        }
+    }
+}
+
+@Composable
+fun SlotKickWarningBanner(
+    slotNumber: Long?,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val slotText = if (slotNumber != null && slotNumber > 0L) " (#$slotNumber)" else ""
+    val bgColor = if (isDark) Color(0xFF3B1206) else Color(0xFFFFF7ED)
+    val borderBrush = Brush.horizontalGradient(
+        colors = listOf(Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFF59E0B)),
+    )
+    val badgeBg = if (isDark) Color(0xFF7C2D12) else Color(0xFFFED7AA)
+    val iconTint = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+    val titleColor = if (isDark) Color(0xFFFDE68A) else Color(0xFF9A3412)
+    val bodyColor = if (isDark) Color(0xFFFEF3C7) else Color(0xFF7C2D12)
+
+    Surface(
+        shape = RoundedCornerShape(if (compact) 11.dp else 14.dp),
+        color = bgColor,
+        border = BorderStroke(if (compact) 1.4.dp else 1.8.dp, borderBrush),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("slot_kick_warning_banner"),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 8.dp else 12.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 28.dp else 36.dp)
+                    .clip(CircleShape)
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = "সতর্কতা",
+                    tint = iconTint,
+                    modifier = Modifier.size(if (compact) 16.dp else 20.dp),
+                )
+            }
+            Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "গুরুত্বপূর্ণ সতর্কতা$slotText",
+                    color = titleColor,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.3.sp,
+                    ),
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = "যে স্লটে$slotText জয়েন করেছেন ওই স্লটেই থাকবেন, নয়তো কিক মারা হবে।",
+                    color = bodyColor,
+                    style = if (compact) {
+                        MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                    } else {
+                        MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProofUploadReminderBanner(
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val bgColor = if (isDark) Color(0xFF072330) else Color(0xFFECFEFF)
+    val borderColor = if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
+    val badgeBg = if (isDark) Color(0xFF0E4A5C) else Color(0xFFCFFAFE)
+    val iconTint = if (isDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
+    val titleColor = if (isDark) Color(0xFF67E8F9) else Color(0xFF155E75)
+    val bodyColor = if (isDark) Color(0xFFE0F2FE) else Color(0xFF164E63)
+
+    Surface(
+        shape = RoundedCornerShape(if (compact) 11.dp else 14.dp),
+        color = bgColor,
+        border = BorderStroke(if (compact) 1.3.dp else 1.6.dp, borderColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("proof_upload_reminder_banner"),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 8.dp else 11.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 28.dp else 34.dp)
+                    .clip(CircleShape)
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.VerifiedUser,
+                    contentDescription = "স্ক্রিনশট আপলোড নির্দেশনা",
+                    tint = iconTint,
+                    modifier = Modifier.size(if (compact) 16.dp else 18.dp),
+                )
+            }
+            Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "স্ক্রিনশট প্রুফ রিমাইন্ডার",
+                    color = titleColor,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.2.sp,
+                    ),
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = "উইনিং দিতে দেরি হলে ম্যাচের স্ক্রিনশট আপলোড করবেন।",
+                    color = bodyColor,
+                    style = if (compact) {
+                        MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                    } else {
+                        MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                    },
+                )
+            }
         }
     }
 }

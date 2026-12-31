@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
@@ -59,18 +60,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.ArenaCatalog
+import com.example.data.MatchResultCalculator
 import com.example.data.model.MatchParticipant
 import com.example.data.model.PlayerSettlementInput
+import com.example.data.model.SquadMemberResult
 import com.example.data.model.Tournament
-import com.example.data.model.UserProfile
-import com.example.ui.theme.ArenaAmberPillBg
-import com.example.ui.theme.ArenaAmberPillText
 import com.example.ui.theme.ArenaCyan
 import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalArenaColors
 
 private enum class SimpleSettlementFilter(val labelBn: String) {
@@ -80,22 +82,23 @@ private enum class SimpleSettlementFilter(val labelBn: String) {
 }
 
 /**
- * Clean, simple match result sheet: shows every joined player's name with direct
+ * Clean, simple match result sheet: shows ONLY joined players' names with direct
  * Kills & Position input fields right next to their name for quick editing.
  */
 @Composable
 internal fun AdminBulkSettlementDialog(
     tournament: Tournament,
     participants: List<MatchParticipant>,
-    allUsers: List<UserProfile>,
     isBusy: Boolean,
-    onPaySingle: (MatchParticipant, Long, Long?, Int, Long, () -> Unit) -> Unit,
+    onPaySingle: (MatchParticipant, Long, Long?, Int, Long, List<SquadMemberResult>, () -> Unit) -> Unit,
     onMarkCompleted: () -> Unit,
     onSettle: (List<PlayerSettlementInput>) -> Unit,
-    onFallbackSingleAward: (UserProfile, Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val arenaColors = LocalArenaColors.current
+    val joinedParticipants = remember(participants) {
+        MatchResultCalculator.filterJoinedRoster(participants)
+    }
     val isBr = ArenaCatalog.isBrMode(tournament.modeId) && tournament.maxSlots > 8L
     val defaultTiers = remember(tournament) { ArenaCatalog.prizeBreakdownFor(tournament) }
     var rankCount by remember(tournament.id) {
@@ -117,15 +120,81 @@ internal fun AdminBulkSettlementDialog(
     val rankPrizeOverrideMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
     val expandedCustomMap = remember(tournament.id) { mutableStateMapOf<String, Boolean>() }
 
+    // Per-teammate state maps for Duo/Squad entries keyed by "${p.userId}#$memberIndex"
+    val memberKillsMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
+    val memberPosMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
+    val memberRewardOverrideMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
+
     var searchQuery by remember(tournament.id) { mutableStateOf("") }
     var activeFilter by remember(tournament.id) { mutableStateOf(SimpleSettlementFilter.ALL) }
     var showRankPool by remember(tournament.id) { mutableStateOf(false) }
     var showConfirmBulkDialog by remember { mutableStateOf(false) }
 
+    fun memberKey(uid: String, index: Int): String = "$uid#$index"
+
+    fun teamMembersFor(p: MatchParticipant): List<String> {
+        val raw = p.teamNames.map { it.trim() }.filter { it.isNotEmpty() }
+        val targetCount = p.slotCount.toInt().coerceIn(1, 4)
+        return when {
+            raw.size > 1 && raw.size >= targetCount -> raw.take(4)
+            raw.size > 1 -> raw + List((targetCount - raw.size).coerceAtLeast(0)) { idx -> "Player ${raw.size + idx + 1}" }
+            targetCount > 1 -> List(targetCount) { idx -> if (idx == 0) p.gamerTag.ifBlank { "Player 1" } else "Player ${idx + 1}" }
+            else -> emptyList()
+        }
+    }
+
     fun parseRank(uid: String): Int =
         (posTextMap[uid]?.toIntOrNull() ?: 0).coerceIn(0, rankCount)
 
+    fun parseMemberRank(uid: String, index: Int): Int =
+        (memberPosMap[memberKey(uid, index)]?.toIntOrNull() ?: 0).coerceIn(0, rankCount)
+
+    fun rankPrizeFor(pos: Int): Long =
+        if (pos > 0) (rankPrizeInputs[pos]?.toLongOrNull() ?: 0L).coerceAtLeast(0L) else 0L
+
+    fun buildMemberSettlements(p: MatchParticipant): List<SquadMemberResult> {
+        val members = teamMembersFor(p)
+        if (members.size <= 1) return emptyList()
+        val killsList = members.indices.map { idx ->
+            (memberKillsMap[memberKey(p.userId, idx)]?.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
+        }
+        val ranksList = members.indices.map { idx -> parseMemberRank(p.userId, idx) }
+        val overrides = members.indices.map { idx ->
+            memberRewardOverrideMap[memberKey(p.userId, idx)]?.toLongOrNull()?.coerceAtLeast(0L)
+        }
+        return MatchResultCalculator.calculateTeamMemberResults(
+            memberNames = members,
+            memberKills = killsList,
+            memberRanks = ranksList,
+            perKill = tournament.perKill,
+            rankPrizeLookup = { pos -> rankPrizeFor(pos) },
+            rewardOverrides = overrides,
+            fallbackRank = parseRank(p.userId),
+        )
+    }
+
     fun buildSettlementFor(p: MatchParticipant): PlayerSettlementInput {
+        val memberResults = buildMemberSettlements(p)
+        if (memberResults.isNotEmpty()) {
+            val totalKills = memberResults.sumOf { it.kills }
+            val primaryRank = memberResults.filter { it.rank > 0 }.minOfOrNull { it.rank } ?: parseRank(p.userId)
+            val totalReward = memberResults.sumOf { it.reward }.coerceAtLeast(0L)
+            val rankPrizePortion = if (primaryRank > 0) {
+                rankPrizeInputs[primaryRank]?.toLongOrNull()?.coerceAtLeast(0L)?.coerceAtMost(totalReward) ?: 0L
+            } else {
+                0L
+            }
+            val killBonusPortion = (totalReward - rankPrizePortion).coerceAtLeast(0L)
+            return PlayerSettlementInput(
+                userId = p.userId,
+                gamerTag = p.gamerTag,
+                kills = totalKills,
+                rankPosition = primaryRank,
+                rankPrize = rankPrizePortion,
+                killBonusOverride = killBonusPortion,
+                memberSettlements = memberResults,
+            )
+        }
         val kills = (killsTextMap[p.userId]?.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
         val autoKillBonus = kills * tournament.perKill.coerceAtLeast(0L)
         val killBonus = killMoneyOverrideMap[p.userId]?.toLongOrNull()?.coerceAtLeast(0L) ?: autoKillBonus
@@ -146,17 +215,17 @@ internal fun AdminBulkSettlementDialog(
         )
     }
 
-    val unsettledParticipants by remember(participants) {
-        derivedStateOf { participants.filter { !it.settled } }
+    val unsettledParticipants by remember(joinedParticipants) {
+        derivedStateOf { joinedParticipants.filter { !it.settled } }
     }
-    val settledCount = participants.size - unsettledParticipants.size
+    val settledCount = joinedParticipants.size - unsettledParticipants.size
 
-    val summaryStats by remember(participants) {
+    val summaryStats by remember(joinedParticipants) {
         derivedStateOf {
             var totalKills = 0L
             var pendingPayout = 0L
             var rankHolders = 0
-            participants.forEach { p ->
+            joinedParticipants.forEach { p ->
                 if (p.settled) {
                     totalKills += p.paidKills
                 } else {
@@ -171,15 +240,16 @@ internal fun AdminBulkSettlementDialog(
         }
     }
 
-    val filteredParticipants = remember(participants, searchQuery, activeFilter) {
+    val filteredParticipants = remember(joinedParticipants, searchQuery, activeFilter) {
         val q = searchQuery.trim()
-        participants.filter { p ->
+        joinedParticipants.filter { p ->
             val matchesQuery = q.isEmpty() ||
                 p.gamerTag.contains(q, ignoreCase = true) ||
                 p.teamNames.any { it.contains(q, ignoreCase = true) } ||
                 p.slotNumber.toString() == q
-            val curKills = if (p.settled) p.paidKills else (killsTextMap[p.userId]?.toLongOrNull() ?: 0L)
-            val curRank = if (p.settled) p.paidRank else parseRank(p.userId)
+            val curSettlement = if (!p.settled) buildSettlementFor(p) else null
+            val curKills = if (p.settled) p.paidKills else (curSettlement?.kills ?: 0L)
+            val curRank = if (p.settled) p.paidRank else (curSettlement?.rankPosition ?: 0)
             val matchesFilter = when (activeFilter) {
                 SimpleSettlementFilter.ALL -> true
                 SimpleSettlementFilter.PENDING -> !p.settled
@@ -230,13 +300,12 @@ internal fun AdminBulkSettlementDialog(
                 }
                 HorizontalDivider(color = arenaColors.cardBorder)
 
-                if (participants.isEmpty()) {
-                    FallbackWinnerPickerContent(
+                if (joinedParticipants.isEmpty()) {
+                    NoJoinedParticipantsContent(
                         tournament = tournament,
-                        allUsers = allUsers,
                         isBusy = isBusy,
-                        onFallbackSingleAward = onFallbackSingleAward,
                         onMarkCompleted = onMarkCompleted,
+                        onDismiss = onDismiss,
                     )
                 } else {
                     // Simple Summary & Search Bar
@@ -248,7 +317,7 @@ internal fun AdminBulkSettlementDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            SimpleMiniStat("প্লেয়ার", "${participants.size}", ArenaCyan, Modifier.weight(1f))
+                            SimpleMiniStat("প্লেয়ার", "${joinedParticipants.size}", ArenaCyan, Modifier.weight(1f))
                             SimpleMiniStat("বাকি", "${unsettledParticipants.size}", ArenaOrange, Modifier.weight(1f))
                             SimpleMiniStat("পেইড", "$settledCount", arenaColors.accentGreen, Modifier.weight(1f))
                             SimpleMiniStat("কিল", "${summaryStats.totalKills}", ArenaGold, Modifier.weight(1f))
@@ -409,166 +478,380 @@ internal fun AdminBulkSettlementDialog(
                         }
 
                         items(items = filteredParticipants, key = { it.userId }) { p ->
-                            val curKillsText = killsTextMap[p.userId] ?: ""
-                            val curPosText = posTextMap[p.userId] ?: ""
-                            val curKills = (curKillsText.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
-                            val curRank = parseRank(p.userId)
-                            val autoKillMoney = curKills * tournament.perKill.coerceAtLeast(0L)
-                            val curKillMoney = killMoneyOverrideMap[p.userId]?.toLongOrNull()?.coerceAtLeast(0L) ?: autoKillMoney
-                            val curRankPrize = if (curRank > 0) {
-                                rankPrizeOverrideMap[p.userId]?.toLongOrNull()?.coerceAtLeast(0L)
-                                    ?: (rankPrizeInputs[curRank]?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
-                            } else {
-                                0L
+                            val teamMembers = remember(p.userId, p.teamNames, p.slotCount, p.gamerTag) { teamMembersFor(p) }
+                            val isTeamEntry = teamMembers.size > 1
+                            val teamLabel = when {
+                                teamMembers.size >= 3 || p.slotCount >= 3L -> "SQUAD"
+                                isTeamEntry -> "DUO"
+                                else -> null
                             }
-                            val rowTotal = curKillMoney + curRankPrize
-                            val showCustom = expandedCustomMap[p.userId] == true
 
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (p.settled) arenaColors.accentGreenContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.background,
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = when {
-                                        p.settled -> arenaColors.accentGreen.copy(alpha = 0.5f)
-                                        curRank > 0 -> ArenaGold.copy(alpha = 0.65f)
-                                        curKills > 0L -> ArenaCyan.copy(alpha = 0.45f)
-                                        else -> arenaColors.cardBorder
-                                    },
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
+                            if (isTeamEntry) {
+                                val settlement = buildSettlementFor(p)
+                                val teamKills = settlement.kills
+                                val teamRank = settlement.rankPosition
+                                val teamTotal = (settlement.killBonusOverride ?: 0L) + settlement.rankPrize
+
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (p.settled) arenaColors.accentGreenContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.background,
+                                    border = BorderStroke(
+                                        width = 1.2.dp,
+                                        color = when {
+                                            p.settled -> arenaColors.accentGreen.copy(alpha = 0.55f)
+                                            teamRank > 0 -> ArenaGold.copy(alpha = 0.7f)
+                                            teamTotal > 0L -> ArenaCyan.copy(alpha = 0.6f)
+                                            else -> arenaColors.cardBorder
+                                        },
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().testTag("team_settlement_card_${p.userId}"),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        // Slot + Player Name
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "#${p.slotNumber} · ${p.gamerTag.ifBlank { "PLAYER" }}",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (p.teamNames.size > 1) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = ArenaCyan.copy(alpha = 0.16f),
+                                                        border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.45f)),
+                                                    ) {
+                                                        Text(
+                                                            text = teamLabel ?: "TEAM",
+                                                            color = ArenaCyan,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontFamily = JetBrainsMonoFamily,
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                            ),
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = "#${p.slotNumber} · ${teamMembers.joinToString(" + ")}",
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false),
+                                                    )
+                                                }
                                                 Text(
-                                                    text = p.teamNames.joinToString(", "),
+                                                    text = if (p.settled) {
+                                                        "পেইড · কিল ${p.paidKills}" + if (p.paidRank > 0) " · #${p.paidRank}" else ""
+                                                    } else {
+                                                        "একসাথে টিম (${teamMembers.size} জন) · প্রতিটি প্লেয়ারে আলাদা পুরস্কার"
+                                                    },
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
+                                                    color = if (p.settled) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                             }
-                                            if (p.settled) {
+                                            Spacer(Modifier.width(8.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (p.settled || teamTotal > 0L) arenaColors.accentGreen.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                                            ) {
                                                 Text(
-                                                    text = "পেইড · কিল ${p.paidKills}" + if (p.paidRank > 0) " · #${p.paidRank}" else "",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = arenaColors.accentGreen,
+                                                    text = "মোট ৳${if (p.settled) p.paidAmount else teamTotal}",
+                                                    color = if (p.settled || teamTotal > 0L) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = JetBrainsMonoFamily,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                                                 )
                                             }
                                         }
 
-                                        if (p.settled) {
-                                            Surface(shape = RoundedCornerShape(8.dp), color = arenaColors.accentGreen) {
+                                        if (p.settled && p.memberResults.isNotEmpty()) {
+                                            p.memberResults.forEachIndexed { mIdx, m ->
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
-                                                    Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                                    Spacer(Modifier.width(4.dp))
-                                                    Text("৳${p.paidAmount}", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                                    Text(
+                                                        text = "${mIdx + 1}. ${m.name}",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        text = "${m.kills} কিল" + if (m.rank > 0) " · #${m.rank}" else "",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Text(
+                                                        text = "৳${m.reward}",
+                                                        style = MaterialTheme.typography.labelMedium.copy(
+                                                            fontFamily = JetBrainsMonoFamily,
+                                                            fontWeight = FontWeight.Bold,
+                                                        ),
+                                                        color = arenaColors.accentGreen,
+                                                    )
                                                 }
                                             }
-                                        } else {
-                                            // Kills direct input right beside name
-                                            OutlinedTextField(
-                                                value = curKillsText,
-                                                onValueChange = { raw ->
-                                                    val digits = raw.filter(Char::isDigit).take(3)
-                                                    killsTextMap[p.userId] = digits
-                                                    killMoneyOverrideMap.remove(p.userId)
-                                                },
-                                                placeholder = { Text("0") },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                singleLine = true,
-                                                modifier = Modifier.width(62.dp),
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            // Position direct input right beside Kills (1..rankCount, blank/0 = none)
-                                            OutlinedTextField(
-                                                value = curPosText,
-                                                onValueChange = { raw ->
-                                                    val digits = raw.filter(Char::isDigit).take(1)
-                                                    val parsed = digits.toIntOrNull()
-                                                    if (digits.isEmpty() || parsed == 0 || (parsed != null && parsed in 1..rankCount)) {
-                                                        // Prevent two players having the same position > 0
-                                                        if (parsed != null && parsed in 1..rankCount) {
-                                                            posTextMap.entries
-                                                                .firstOrNull { it.key != p.userId && it.value == digits }
-                                                                ?.key
-                                                                ?.let { prev -> posTextMap.remove(prev) }
-                                                        }
-                                                        posTextMap[p.userId] = digits
-                                                        rankPrizeOverrideMap.remove(p.userId)
-                                                    }
-                                                },
-                                                placeholder = { Text("0") },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                singleLine = true,
-                                                modifier = Modifier.width(68.dp),
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            // Live Total + Tap to toggle custom money override
-                                            Surface(
-                                                onClick = { expandedCustomMap[p.userId] = !showCustom },
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = if (rowTotal > 0L) arenaColors.accentGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                                                modifier = Modifier.width(56.dp).heightIn(min = 48.dp),
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
+                                        } else if (!p.settled) {
+                                            val liveMembers = buildMemberSettlements(p)
+                                            teamMembers.forEachIndexed { idx, memberName ->
+                                                val key = memberKey(p.userId, idx)
+                                                val mKillsText = memberKillsMap[key] ?: ""
+                                                val mPosText = memberPosMap[key] ?: ""
+                                                val computedMember = liveMembers.getOrNull(idx)
+                                                val curMemberRewardText = memberRewardOverrideMap[key]
+                                                    ?: (computedMember?.reward ?: 0L).toString()
+
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+                                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
                                                     Text(
-                                                        text = "৳$rowTotal",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                                        color = if (rowTotal > 0L) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        text = "${idx + 1}. $memberName",
+                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                                         maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f),
                                                     )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    OutlinedTextField(
+                                                        value = mKillsText,
+                                                        onValueChange = { raw ->
+                                                            memberKillsMap[key] = raw.filter(Char::isDigit).take(3)
+                                                            memberRewardOverrideMap.remove(key)
+                                                        },
+                                                        placeholder = { Text("কিল") },
+                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                        singleLine = true,
+                                                        modifier = Modifier.width(58.dp),
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    OutlinedTextField(
+                                                        value = mPosText,
+                                                        onValueChange = { raw ->
+                                                            val digits = raw.filter(Char::isDigit).take(1)
+                                                            val parsed = digits.toIntOrNull()
+                                                            if (digits.isEmpty() || parsed == 0 || (parsed != null && parsed in 1..rankCount)) {
+                                                                for (i in teamMembers.indices) {
+                                                                    val tKey = memberKey(p.userId, i)
+                                                                    memberPosMap[tKey] = digits
+                                                                    memberRewardOverrideMap.remove(tKey)
+                                                                }
+                                                            }
+                                                        },
+                                                        placeholder = { Text("#") },
+                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                        singleLine = true,
+                                                        modifier = Modifier.width(52.dp),
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    OutlinedTextField(
+                                                        value = curMemberRewardText,
+                                                        onValueChange = { raw ->
+                                                            memberRewardOverrideMap[key] = raw.filter(Char::isDigit).take(6)
+                                                        },
+                                                        label = { Text("৳") },
+                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                        singleLine = true,
+                                                        modifier = Modifier.width(74.dp),
+                                                    )
+                                                }
+                                            }
+                                            val rankBanner = if (teamRank > 0) " · #$teamRank (৳${rankPrizeFor(teamRank)})" else ""
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = "টিম কিল: $teamKills$rankBanner · মোট: ৳$teamTotal",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val s = buildSettlementFor(p)
+                                                        onPaySingle(
+                                                            p,
+                                                            s.kills,
+                                                            s.killBonusOverride,
+                                                            s.rankPosition,
+                                                            s.rankPrize,
+                                                            s.memberSettlements,
+                                                        ) {}
+                                                    },
+                                                    enabled = !isBusy,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) {
+                                                    Text("টিম পে ৳$teamTotal", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                                                 }
                                             }
                                         }
                                     }
+                                }
+                            } else {
+                                val curKillsText = killsTextMap[p.userId] ?: ""
+                                val curPosText = posTextMap[p.userId] ?: ""
+                                val curKills = (curKillsText.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
+                                val curRank = parseRank(p.userId)
+                                val autoKillMoney = curKills * tournament.perKill.coerceAtLeast(0L)
+                                val curKillMoney = killMoneyOverrideMap[p.userId]?.toLongOrNull()?.coerceAtLeast(0L) ?: autoKillMoney
+                                val curRankPrize = if (curRank > 0) {
+                                    rankPrizeOverrideMap[p.userId]?.toLongOrNull()?.coerceAtLeast(0L)
+                                        ?: (rankPrizeInputs[curRank]?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
+                                } else {
+                                    0L
+                                }
+                                val rowTotal = curKillMoney + curRankPrize
+                                val showCustom = expandedCustomMap[p.userId] == true
 
-                                    AnimatedVisibility(visible = !p.settled && showCustom) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (p.settled) arenaColors.accentGreenContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.background,
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = when {
+                                            p.settled -> arenaColors.accentGreen.copy(alpha = 0.5f)
+                                            curRank > 0 -> ArenaGold.copy(alpha = 0.65f)
+                                            curKills > 0L -> ArenaCyan.copy(alpha = 0.45f)
+                                            else -> arenaColors.cardBorder
+                                        },
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            OutlinedTextField(
-                                                value = killMoneyOverrideMap[p.userId] ?: autoKillMoney.toString(),
-                                                onValueChange = { killMoneyOverrideMap[p.userId] = it.filter(Char::isDigit).take(6) },
-                                                label = { Text("কিল ৳") },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                singleLine = true,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            if (curRank > 0) {
+                                            // Slot + Player Name
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "#${p.slotNumber} · ${p.gamerTag.ifBlank { "PLAYER" }}",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (p.settled) {
+                                                    Text(
+                                                        text = "পেইড · কিল ${p.paidKills}" + if (p.paidRank > 0) " · #${p.paidRank}" else "",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = arenaColors.accentGreen,
+                                                    )
+                                                }
+                                            }
+
+                                            if (p.settled) {
+                                                Surface(shape = RoundedCornerShape(8.dp), color = arenaColors.accentGreen) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text("৳${p.paidAmount}", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                                    }
+                                                }
+                                            } else {
                                                 OutlinedTextField(
-                                                    value = rankPrizeOverrideMap[p.userId] ?: curRankPrize.toString(),
-                                                    onValueChange = { rankPrizeOverrideMap[p.userId] = it.filter(Char::isDigit).take(6) },
-                                                    label = { Text("র‍্যাংক #$curRank ৳") },
+                                                    value = curKillsText,
+                                                    onValueChange = { raw ->
+                                                        val digits = raw.filter(Char::isDigit).take(3)
+                                                        killsTextMap[p.userId] = digits
+                                                        killMoneyOverrideMap.remove(p.userId)
+                                                    },
+                                                    placeholder = { Text("0") },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                    singleLine = true,
+                                                    modifier = Modifier.width(62.dp),
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                OutlinedTextField(
+                                                    value = curPosText,
+                                                    onValueChange = { raw ->
+                                                        val digits = raw.filter(Char::isDigit).take(1)
+                                                        val parsed = digits.toIntOrNull()
+                                                        if (digits.isEmpty() || parsed == 0 || (parsed != null && parsed in 1..rankCount)) {
+                                                            if (parsed != null && parsed in 1..rankCount) {
+                                                                posTextMap.entries
+                                                                    .firstOrNull { it.key != p.userId && it.value == digits }
+                                                                    ?.key
+                                                                    ?.let { prev -> posTextMap.remove(prev) }
+                                                            }
+                                                            posTextMap[p.userId] = digits
+                                                            rankPrizeOverrideMap.remove(p.userId)
+                                                        }
+                                                    },
+                                                    placeholder = { Text("0") },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                    singleLine = true,
+                                                    modifier = Modifier.width(68.dp),
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Surface(
+                                                    onClick = { expandedCustomMap[p.userId] = !showCustom },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = if (rowTotal > 0L) arenaColors.accentGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                                    modifier = Modifier.width(56.dp).heightIn(min = 48.dp),
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            text = "৳$rowTotal",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                            color = if (rowTotal > 0L) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        AnimatedVisibility(visible = !p.settled && showCustom) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = killMoneyOverrideMap[p.userId] ?: autoKillMoney.toString(),
+                                                    onValueChange = { killMoneyOverrideMap[p.userId] = it.filter(Char::isDigit).take(6) },
+                                                    label = { Text("কিল ৳") },
                                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                                     singleLine = true,
                                                     modifier = Modifier.weight(1f),
                                                 )
-                                            }
-                                            OutlinedButton(
-                                                onClick = { onPaySingle(p, curKills, curKillMoney, curRank, curRankPrize) {} },
-                                                enabled = !isBusy,
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                Text("একক পে", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                                if (curRank > 0) {
+                                                    OutlinedTextField(
+                                                        value = rankPrizeOverrideMap[p.userId] ?: curRankPrize.toString(),
+                                                        onValueChange = { rankPrizeOverrideMap[p.userId] = it.filter(Char::isDigit).take(6) },
+                                                        label = { Text("র‍্যাংক #$curRank ৳") },
+                                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                        singleLine = true,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onPaySingle(p, curKills, curKillMoney, curRank, curRankPrize, emptyList()) {} },
+                                                    enabled = !isBusy,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) {
+                                                    Text("একক পে", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                                }
                                             }
                                         }
                                     }
@@ -710,100 +993,71 @@ private fun SimpleMiniStat(
 }
 
 @Composable
-private fun FallbackWinnerPickerContent(
+private fun NoJoinedParticipantsContent(
     tournament: Tournament,
-    allUsers: List<UserProfile>,
     isBusy: Boolean,
-    onFallbackSingleAward: (UserProfile, Long) -> Unit,
     onMarkCompleted: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    var fallbackSearch by remember { mutableStateOf("") }
-    val filteredFallbackUsers = remember(allUsers, fallbackSearch) {
-        val q = fallbackSearch.trim()
-        if (q.isEmpty()) allUsers
-        else allUsers.filter {
-            it.gamerTag.contains(q, ignoreCase = true) ||
-                it.email.contains(q, ignoreCase = true) ||
-                it.playerUid.contains(q, ignoreCase = true)
-        }
-    }
-    var selectedFallbackUser by remember { mutableStateOf(allUsers.firstOrNull()) }
-    var prizeText by remember { mutableStateOf(tournament.totalPrize.toString()) }
-
+    val arenaColors = LocalArenaColors.current
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = ArenaOrange.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, ArenaOrange.copy(alpha = 0.35f)),
+            modifier = Modifier.size(56.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Groups,
+                    contentDescription = null,
+                    tint = ArenaOrange,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Text(
+            text = "কোনো জয়েন করা প্লেয়ার নেই",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        )
+        Surface(
             shape = RoundedCornerShape(12.dp),
-            color = ArenaAmberPillBg,
+            color = MaterialTheme.colorScheme.background,
+            border = BorderStroke(1.dp, arenaColors.cardBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = "ম্যাচ #${tournament.matchCode}-এ এখনো কোনো জয়েন করা প্লেয়ার নেই। নিচে সার্চ করে সরাসরি কাউকে উইনার হিসেবে পুরস্কার দিতে পারবেন:",
-                color = ArenaAmberPillText,
+                text = "ম্যাচ #${tournament.matchCode}-এ এখনো কোনো প্লেয়ার জয়েন দেয়নি। শুধুমাত্র এই ম্যাচে জয়েন করা প্লেয়ারদের নামই রেজাল্ট লিস্টে দেখা যাবে এবং ম্যাচের উইনিং প্রাইজ পাবে।",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(14.dp),
             )
         }
-        OutlinedTextField(
-            value = fallbackSearch,
-            onValueChange = { fallbackSearch = it },
-            label = { Text("প্লেয়ারের নাম, ইমেইল বা #UID খুঁজুন") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        filteredFallbackUsers.take(15).forEach { u ->
-            val picked = selectedFallbackUser?.userId == u.userId
-            Surface(
-                onClick = { selectedFallbackUser = u },
-                shape = RoundedCornerShape(10.dp),
-                color = if (picked) ArenaCyan.copy(alpha = 0.16f) else MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.dp, if (picked) ArenaCyan else MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(u.gamerTag, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
-                        Text("${u.playerUid} · ${u.email}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (picked) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = ArenaCyan)
-                    }
-                }
-            }
-        }
-        OutlinedTextField(
-            value = prizeText,
-            onValueChange = { prizeText = it.filter(Char::isDigit).take(6) },
-            label = { Text("পুরস্কার পরিমাণ (৳)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Button(
-            onClick = {
-                val u = selectedFallbackUser ?: return@Button
-                val amt = prizeText.toLongOrNull() ?: 0L
-                if (amt > 0L) onFallbackSingleAward(u, amt)
-            },
-            enabled = !isBusy && selectedFallbackUser != null && (prizeText.toLongOrNull() ?: 0L) > 0L,
-            colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-        ) {
-            Text("উইনার পুরস্কার দিন")
-        }
-        OutlinedButton(
             onClick = onMarkCompleted,
             enabled = !isBusy,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("empty_roster_complete_match_btn"),
         ) {
             Text("কোনো পেমেন্ট ছাড়াই ম্যাচ সম্পন্ন করুন")
+        }
+        OutlinedButton(
+            onClick = onDismiss,
+            enabled = !isBusy,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text("বন্ধ করুন")
         }
     }
 }

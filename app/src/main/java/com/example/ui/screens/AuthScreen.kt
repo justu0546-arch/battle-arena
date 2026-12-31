@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -25,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
@@ -48,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -61,6 +73,8 @@ import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.components.ArenaBrandLogoAnimated
 import com.example.ui.components.BattleArenaWordmark
 import com.example.ui.components.arenaCyberBackdrop
+import com.example.ui.theme.ArenaCyan
+import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
 import com.example.ui.theme.ArenaPurpleBlob
 import com.example.ui.theme.LocalArenaColors
@@ -85,6 +99,7 @@ fun AuthScreen(
 
     LaunchedEffect(Unit) {
         delay(1100L)
+        androidx.compose.runtime.withFrameNanos { }
         if (!hasUserInteracted) {
             autoSignInJob = attemptAutoSignIn(
                 context = context,
@@ -145,9 +160,9 @@ fun AuthScreen(
                     showCornerBrackets = true,
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 BattleArenaWordmark(fontSize = 30)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = if (selectedTab == 0) "টুর্নামেন্ট অ্যারেনায় প্রবেশ করতে সাইন ইন করুন" else "অফিশিয়াল টুর্নামেন্টে খেলে পুরস্কার জিতুন",
                     style = MaterialTheme.typography.bodyMedium,
@@ -174,32 +189,52 @@ fun AuthScreen(
                     }
                 }
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(20.dp))
                 Surface(
                     shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, arenaColors.cardBorder),
+                    border = BorderStroke(
+                        1.2.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                ArenaCyan.copy(alpha = 0.45f),
+                                arenaColors.cardBorder,
+                                ArenaOrange.copy(alpha = 0.45f),
+                            )
+                        ),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        // Segmented toggle
+                        // Animated Segmented Toggle
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.background,
+                            border = BorderStroke(1.dp, arenaColors.cardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(modifier = Modifier.padding(4.dp)) {
                                 listOf("লগ ইন", "নতুন অ্যাকাউন্ট").forEachIndexed { idx, title ->
                                     val active = selectedTab == idx
+                                    val tabBg by animateColorAsState(
+                                        targetValue = if (active) ArenaOrange else Color.Transparent,
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                        label = "authTabBg_$idx",
+                                    )
+                                    val tabInk by animateColorAsState(
+                                        targetValue = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        animationSpec = tween(220),
+                                        label = "authTabInk_$idx",
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(44.dp)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(11.dp))
-                                            .background(if (active) ArenaOrange else Color.Transparent)
+                                            .background(tabBg)
                                             .clickable {
                                                 selectedTab = idx
                                                 errorMessage = null
@@ -209,41 +244,63 @@ fun AuthScreen(
                                     ) {
                                         Text(
                                             text = title,
-                                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelLarge,
+                                            color = tabInk,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         )
                                     }
                                 }
                             }
                         }
 
-                        Spacer(Modifier.height(20.dp))
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = arenaColors.accentGreenContainer,
-                            border = BorderStroke(1.dp, arenaColors.accentGreen.copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        Spacer(Modifier.height(18.dp))
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                val dir = if (targetState > initialState) 1 else -1
+                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 * dir } + fadeIn(tween(220)))
+                                    .togetherWith(
+                                        slideOutHorizontally(tween(200)) { -it / 4 * dir } + fadeOut(tween(180))
+                                    )
+                            },
+                            label = "authModeCard",
+                        ) { tab ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (tab == 0) arenaColors.accentGreenContainer else ArenaCyan.copy(alpha = 0.10f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (tab == 0) arenaColors.accentGreen.copy(alpha = 0.4f) else ArenaCyan.copy(alpha = 0.4f),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.VerifiedUser,
-                                    contentDescription = "নিরাপদ গুগল সাইন-ইন",
-                                    tint = arenaColors.accentGreen,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = if (selectedTab == 0) {
-                                        "একবার Google দিয়ে সাইন ইন করলে আপনার ওয়ালেট, উইনিং ও ম্যাচ হিস্ট্রি আজীবন সুরক্ষিত থাকবে। অন্য ফোনেও একই Gmail দিয়ে লগ ইন করতে পারবেন।"
-                                    } else {
-                                        "নতুন প্লেয়ার প্রোফাইল তৈরি করতে আপনার Gmail সিলেক্ট করুন। আলাদা পাসওয়ার্ড মনে রাখার ঝামেলা নেই—Google সিকিউরিটিই আপনার পাসওয়ার্ড!"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = if (tab == 0) Icons.Rounded.VerifiedUser else Icons.Rounded.CloudDone,
+                                        contentDescription = "নিরাপদ গুগল সাইন-ইন",
+                                        tint = if (tab == 0) arenaColors.accentGreen else ArenaCyan,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = if (tab == 0) "ক্লাউড-ভেরিফায়েড ওয়ান-ট্যাপ লগ ইন" else "ইনস্ট্যান্ট নতুন প্লেয়ার অ্যাকাউন্ট",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = if (tab == 0) arenaColors.accentGreen else ArenaCyan,
+                                        )
+                                        Text(
+                                            text = if (tab == 0) {
+                                                "একবার Google দিয়ে সাইন ইন করলে আপনার ওয়ালেট, উইনিং ও ম্যাচ হিস্ট্রি আজীবন সুরক্ষিত থাকবে। অন্য ফোনেও একই Gmail দিয়ে ঢুকতে পারবেন।"
+                                            } else {
+                                                "আলাদা পাসওয়ার্ড মনে রাখার ঝামেলা নেই — আপনার Gmail দিয়েই অটোমেটিক ইউনিক Player UID তৈরি ও ক্লাউডে সেভ হবে। Google কখনো আপনার পাসওয়ার্ড শেয়ার করে না।"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
                             }
                         }
 

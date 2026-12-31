@@ -455,16 +455,18 @@ service cloud.firestore {
 
       allow delete: if isAdmin() && isValidId(matchId);
 
-      // Joined-only roster per match (only joined participants and Admin can list or view other players)
+      // Joined-only roster while OPEN/PLAYING; public scoreboard once COMPLETED (everyone's results visible!)
       match /participants/{participantUid} {
         allow get: if isSignedIn() && isValidId(matchId) && isValidId(participantUid) && (
           isOwner(participantUid) ||
           isAdmin() ||
-          exists(/databases/$(database)/documents/tournaments/$(matchId)/participants/$(request.auth.uid))
+          exists(/databases/$(database)/documents/tournaments/$(matchId)/participants/$(request.auth.uid)) ||
+          get(/databases/$(database)/documents/tournaments/$(matchId)).data.status == 'COMPLETED'
         );
         allow list: if isSignedIn() && isValidId(matchId) && (
           isAdmin() ||
-          exists(/databases/$(database)/documents/tournaments/$(matchId)/participants/$(request.auth.uid))
+          exists(/databases/$(database)/documents/tournaments/$(matchId)/participants/$(request.auth.uid)) ||
+          get(/databases/$(database)/documents/tournaments/$(matchId)).data.status == 'COMPLETED'
         );
 
         allow create: if isSignedIn() &&
@@ -487,14 +489,49 @@ service cloud.firestore {
                          isValidId(participantUid) &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['settled', 'paidAmount', 'paidKills', 'paidRank', 'updatedAt']) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['settled', 'paidAmount', 'paidKills', 'paidRank', 'memberResults', 'updatedAt']) &&
                          (!('settled' in incoming()) || incoming().settled is bool) &&
                          (!('paidAmount' in incoming()) || (incoming().paidAmount is int && incoming().paidAmount >= 0 && incoming().paidAmount <= 1000000)) &&
                          (!('paidKills' in incoming()) || (incoming().paidKills is int && incoming().paidKills >= 0 && incoming().paidKills <= 100)) &&
                          (!('paidRank' in incoming()) || (incoming().paidRank is int && incoming().paidRank >= 0 && incoming().paidRank <= 5)) &&
+                         (!('memberResults' in incoming()) || (incoming().memberResults is list && incoming().memberResults.size() <= 4)) &&
                          (!('updatedAt' in incoming()) || isValidServerTime(incoming().updatedAt));
         allow delete: if isAdmin() && isValidId(matchId) && isValidId(participantUid);
       }
+
+      // Match Proofs Subcollection for player-submitted victory/result screenshots
+      match /matchProofs/{proofId} {
+        allow get: if isSignedIn() && (isAdmin() || resource == null || existing().userId == request.auth.uid);
+        allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+        allow create: if isSignedIn() &&
+                         isNotBanned() &&
+                         isValidId(matchId) &&
+                         isValidId(proofId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().matchId == matchId &&
+                         incoming().keys().hasAll(['matchId', 'userId', 'gamerTag', 'slotNumber', 'proofImageBase64', 'status', 'createdAt']) &&
+                         incoming().keys().hasOnly(['matchId', 'matchTitle', 'userId', 'gamerTag', 'slotNumber', 'proofImageBase64', 'note', 'status', 'createdAt']) &&
+                         incoming().gamerTag is string && incoming().gamerTag.size() >= 1 && incoming().gamerTag.size() <= 40 &&
+                         incoming().slotNumber is int && incoming().slotNumber >= 1 && incoming().slotNumber <= 500 &&
+                         (!('matchTitle' in incoming()) || (incoming().matchTitle is string && incoming().matchTitle.size() <= 120)) &&
+                         (!('note' in incoming()) || (incoming().note is string && incoming().note.size() <= 160)) &&
+                         incoming().proofImageBase64 is string && incoming().proofImageBase64.size() > 0 && incoming().proofImageBase64.size() <= 800000 &&
+                         incoming().status == 'PENDING' &&
+                         isValidServerTime(incoming().createdAt);
+        allow update: if isAdmin() &&
+                         isValidId(matchId) &&
+                         isValidId(proofId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if isAdmin() && isValidId(matchId) && isValidId(proofId);
+      }
+    }
+
+    // Collection Group rule for Admin Panel Screenshot Verification queue
+    match /{path=**}/matchProofs/{proofId} {
+      allow get, list: if isAdmin();
     }
 
     // --- SUPPORT MESSAGES (Player & Admin live chat) ---

@@ -2,8 +2,14 @@ package com.example.ui.screens
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -83,12 +89,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -105,6 +115,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.VerifiedUser
 import com.example.data.ArenaCatalog
+import com.example.data.ArenaRepository
 import com.example.data.DailyLedgerCalculator
 import com.example.data.DailyLedgerEntry
 import com.example.data.model.ADMIN_EMAIL
@@ -117,6 +128,7 @@ import com.example.data.model.PaymentChannel
 import com.example.data.model.PaymentConfig
 import com.example.data.model.PaymentVerificationMode
 import com.example.data.model.PlayerSettlementInput
+import com.example.data.model.SquadMemberResult
 import com.example.data.model.SupportMessage
 import com.example.data.model.Tournament
 import com.example.data.model.TournamentStatus
@@ -136,12 +148,16 @@ import com.example.ui.theme.ArenaAmberPillText
 import com.example.ui.theme.ArenaCyan
 import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalArenaColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AdminPanelScreen(
@@ -153,6 +169,7 @@ fun AdminPanelScreen(
     paymentConfig: PaymentConfig,
     modePresets: Map<String, ModePrizePreset> = emptyMap(),
     adminMatchParticipants: List<MatchParticipant> = emptyList(),
+    matchProofs: List<com.example.data.model.MatchProof> = emptyList(),
     isPrimaryAdmin: Boolean = true,
     moderators: List<ModeratorAccess> = emptyList(),
     isBusy: Boolean,
@@ -162,6 +179,10 @@ fun AdminPanelScreen(
     onSelectMatchForAdmin: (String?) -> Unit = {},
     onApproveRequest: (WalletRequest, Long?, () -> Unit) -> Unit,
     onRejectRequest: (WalletRequest, String) -> Unit,
+    onReviewMatchProof: (String, String, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onDeleteMatchProof: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onPurgeExpiredProofs: (Boolean, (Int) -> Unit) -> Unit = { _, _ -> },
+    onClearAllProofs: (() -> Unit) -> Unit = {},
     onAddIncomingPayment: (String, String, Long, () -> Unit) -> Unit = { _, _, _, _ -> },
     onBroadcastNotification: (String, String, String, String, () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onAdjustUserBalance: (UserProfile, String, Long, String, () -> Unit) -> Unit,
@@ -192,10 +213,9 @@ fun AdminPanelScreen(
     onToggleTournamentVisibility: (Tournament, Boolean, () -> Unit) -> Unit = { _, _, _ -> },
     onDeleteTournament: (Tournament, () -> Unit) -> Unit = { _, _ -> },
     onRefundPlayer: (Tournament, MatchParticipant, () -> Unit) -> Unit = { _, _, _ -> },
-    onPaySingleParticipant: (Tournament, MatchParticipant, Long, Long?, Int, Long, () -> Unit) -> Unit = { _, _, _, _, _, _, _ -> },
+    onPaySingleParticipant: (Tournament, MatchParticipant, Long, Long?, Int, Long, List<SquadMemberResult>, () -> Unit) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onMarkMatchCompleted: (Tournament, List<MatchParticipant>, () -> Unit) -> Unit = { _, _, _ -> },
     onSettleMatchResults: (Tournament, List<PlayerSettlementInput>, () -> Unit) -> Unit = { _, _, _ -> },
-    onAwardWinner: (Tournament, UserProfile, Long, () -> Unit) -> Unit,
     onSavePaymentConfig: (
         bkashNumber: String,
         bkashEnabled: Boolean,
@@ -230,11 +250,15 @@ fun AdminPanelScreen(
         allRequests.count { it.parsedStatus == TxStatus.PENDING && it.parsedType == TxType.WITHDRAWAL }
     }
     val pendingCount = pendingDepositCount + pendingWithdrawCount
+    val pendingProofCount = remember(matchProofs) {
+        matchProofs.count { it.status.uppercase() == "PENDING" }
+    }
 
     val tabs = listOf(
         "ডিপোজিট/উইথড্র${if (pendingCount > 0) " ($pendingCount)" else ""}",
         "ম্যাচ (${tournaments.size})",
-        "প্লেয়ার (${allUsers.size})",
+        "স্ক্রিনশট প্রুফ${if (pendingProofCount > 0) " ($pendingProofCount)" else ""}",
+        "সব ইউজার (${allUsers.size})",
         "পেমেন্ট",
         "সাপোর্ট",
     )
@@ -304,8 +328,8 @@ fun AdminPanelScreen(
         ) {
             AdminKpiChip("ডিপোজিট পেন্ডিং", pendingDepositCount.toString(), if (pendingDepositCount > 0) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
             AdminKpiChip("উইথড্র পেন্ডিং", pendingWithdrawCount.toString(), if (pendingWithdrawCount > 0) arenaColors.accentRed else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
-            AdminKpiChip("ম্যাচ", tournaments.size.toString(), Color(0xFF38BDF8), Modifier.weight(1f))
-            AdminKpiChip("প্লেয়ার", allUsers.size.toString(), arenaColors.accentGold, Modifier.weight(1f))
+            AdminKpiChip("ম্যাচ", tournaments.size.toString(), Color(0xFF38BDF8), Modifier.weight(1f), onClick = { activeTab = 1 })
+            AdminKpiChip("সব ইউজার", allUsers.size.toString(), arenaColors.accentGold, Modifier.weight(1f), onClick = { activeTab = 3 })
         }
 
         Spacer(Modifier.height(10.dp))
@@ -350,7 +374,6 @@ fun AdminPanelScreen(
             )
             1 -> AdminMatchesTab(
                 tournaments = tournaments,
-                allUsers = allUsers,
                 modePresets = modePresets,
                 adminMatchParticipants = adminMatchParticipants,
                 isBusy = isBusy,
@@ -364,9 +387,17 @@ fun AdminPanelScreen(
                 onPaySingleParticipant = onPaySingleParticipant,
                 onMarkMatchCompleted = onMarkMatchCompleted,
                 onSettleMatchResults = onSettleMatchResults,
-                onAwardWinner = onAwardWinner,
             )
-            2 -> AdminPlayersTab(
+            2 -> AdminMatchProofsTab(
+                matchProofs = matchProofs,
+                isBusy = isBusy,
+                onCopyToast = onCopyToast,
+                onReviewProof = onReviewMatchProof,
+                onDeleteProof = onDeleteMatchProof,
+                onPurgeExpiredProofs = onPurgeExpiredProofs,
+                onClearAllProofs = onClearAllProofs,
+            )
+            3 -> AdminPlayersTab(
                 allUsers = allUsers,
                 isPrimaryAdmin = isPrimaryAdmin,
                 moderators = moderators,
@@ -378,7 +409,7 @@ fun AdminPanelScreen(
                 onAddModerator = onAddModerator,
                 onRemoveModerator = onRemoveModerator,
             )
-            3 -> AdminPaymentsTab(
+            4 -> AdminPaymentsTab(
                 paymentConfig = paymentConfig,
                 incomingPayments = incomingPayments,
                 isBusy = isBusy,
@@ -386,7 +417,7 @@ fun AdminPanelScreen(
                 onBroadcastNotification = onBroadcastNotification,
                 onSave = onSavePaymentConfig,
             )
-            4 -> AdminSupportTab(
+            5 -> AdminSupportTab(
                 allSupport = allSupport,
                 isBusy = isBusy,
                 onReply = onReplySupport,
@@ -396,17 +427,38 @@ fun AdminPanelScreen(
 }
 
 @Composable
-private fun AdminKpiChip(label: String, value: String, tint: Color, modifier: Modifier = Modifier) {
+private fun AdminKpiChip(
+    label: String,
+    value: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val arenaColors = LocalArenaColors.current
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, arenaColors.cardBorder),
-        modifier = modifier,
-    ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, color = tint, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp))
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, tint.copy(alpha = 0.4f)),
+            modifier = modifier.heightIn(min = 48.dp),
+        ) {
+            Column(modifier = Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(value, color = tint, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    } else {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, arenaColors.cardBorder),
+            modifier = modifier,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(value, color = tint, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -1022,7 +1074,6 @@ private fun DailyLedgerRowCard(
 @Composable
 private fun AdminMatchesTab(
     tournaments: List<Tournament>,
-    allUsers: List<UserProfile>,
     modePresets: Map<String, ModePrizePreset>,
     adminMatchParticipants: List<MatchParticipant>,
     isBusy: Boolean,
@@ -1033,10 +1084,9 @@ private fun AdminMatchesTab(
     onToggleTournamentVisibility: (Tournament, Boolean, () -> Unit) -> Unit,
     onDeleteTournament: (Tournament, () -> Unit) -> Unit,
     onRefundPlayer: (Tournament, MatchParticipant, () -> Unit) -> Unit,
-    onPaySingleParticipant: (Tournament, MatchParticipant, Long, Long?, Int, Long, () -> Unit) -> Unit,
+    onPaySingleParticipant: (Tournament, MatchParticipant, Long, Long?, Int, Long, List<SquadMemberResult>, () -> Unit) -> Unit,
     onMarkMatchCompleted: (Tournament, List<MatchParticipant>, () -> Unit) -> Unit,
     onSettleMatchResults: (Tournament, List<PlayerSettlementInput>, () -> Unit) -> Unit,
-    onAwardWinner: (Tournament, UserProfile, Long, () -> Unit) -> Unit,
 ) {
     val arenaColors = LocalArenaColors.current
     var showCreate by remember { mutableStateOf(false) }
@@ -1085,6 +1135,9 @@ private fun AdminMatchesTab(
                 )
             }
         } else {
+            val adminClockMillis = rememberArenaClockMillis(
+                tournaments.any { it.parsedStatus == TournamentStatus.OPEN && it.startAtMillis > 0L },
+            )
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1113,7 +1166,7 @@ private fun AdminMatchesTab(
                                         )
                                     }
                                 }
-                                LiveMatchCountdownPill(startAtMillis = t.startAtMillis, status = t.parsedStatus)
+                                LiveMatchCountdownPill(startAtMillis = t.startAtMillis, status = t.parsedStatus, nowMillis = adminClockMillis)
                                 IconButton(
                                     onClick = { onToggleTournamentVisibility(t, !t.isHidden) {} },
                                     enabled = !isBusy,
@@ -1326,10 +1379,9 @@ private fun AdminMatchesTab(
         AdminBulkSettlementDialog(
             tournament = liveMatch,
             participants = adminMatchParticipants,
-            allUsers = allUsers,
             isBusy = isBusy,
-            onPaySingle = { p, kills, killBonusOverride, rankPos, rankPrize, onPaid ->
-                onPaySingleParticipant(liveMatch, p, kills, killBonusOverride, rankPos, rankPrize, onPaid)
+            onPaySingle = { p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, onPaid ->
+                onPaySingleParticipant(liveMatch, p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, onPaid)
             },
             onMarkCompleted = {
                 onMarkMatchCompleted(liveMatch, adminMatchParticipants) {
@@ -1339,12 +1391,6 @@ private fun AdminMatchesTab(
             },
             onSettle = { settlements ->
                 onSettleMatchResults(liveMatch, settlements) {
-                    settleMatch = null
-                    onSelectMatchForAdmin(null)
-                }
-            },
-            onFallbackSingleAward = { winner, amt ->
-                onAwardWinner(liveMatch, winner, amt) {
                     settleMatch = null
                     onSelectMatchForAdmin(null)
                 }
@@ -1552,558 +1598,6 @@ private fun AdminMatchParticipantsDialog(
     }
 }
 
-@Composable
-private fun AdminSettleMatchDialog(
-    tournament: Tournament,
-    participants: List<MatchParticipant>,
-    allUsers: List<UserProfile>,
-    isBusy: Boolean,
-    onPaySingle: (MatchParticipant, Long, Long?, Int, Long, () -> Unit) -> Unit,
-    onMarkCompleted: () -> Unit,
-    onSettle: (List<PlayerSettlementInput>) -> Unit,
-    onFallbackSingleAward: (UserProfile, Long) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val arenaColors = LocalArenaColors.current
-    val isBr = ArenaCatalog.isBrMode(tournament.modeId) && tournament.maxSlots > 8L
-    val defaultTiers = remember(tournament) { ArenaCatalog.prizeBreakdownFor(tournament) }
-    var rankCount by remember(tournament.id) {
-        mutableIntStateOf(if (!isBr) 1 else if (tournament.rankCount == 3) 3 else 5)
-    }
-
-    val rankPrizeInputs = remember(tournament.id) {
-        mutableStateMapOf(
-            1 to (defaultTiers.getOrNull(0)?.prizeAmount ?: tournament.totalPrize).toString(),
-            2 to (defaultTiers.getOrNull(1)?.prizeAmount ?: 0L).toString(),
-            3 to (defaultTiers.getOrNull(2)?.prizeAmount ?: 0L).toString(),
-            4 to (defaultTiers.getOrNull(3)?.prizeAmount ?: 0L).toString(),
-            5 to (defaultTiers.getOrNull(4)?.prizeAmount ?: 0L).toString(),
-        )
-    }
-    val killsTextMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
-    val killMoneyTextMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
-    val rankMap = remember(tournament.id) { mutableStateMapOf<String, Int>() }
-    val playerRankPrizeTextMap = remember(tournament.id) { mutableStateMapOf<String, String>() }
-
-    fun updateKillsFor(uid: String, newKills: Long) {
-        val safeKills = newKills.coerceIn(0L, 100L)
-        killsTextMap[uid] = safeKills.toString()
-        killMoneyTextMap[uid] = (safeKills * tournament.perKill.coerceAtLeast(0L)).toString()
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, arenaColors.cardBorder),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 700.dp)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-                .imePadding(),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Players & Payouts · #${tournament.matchCode}", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = if (isBr) "Pay players one-by-one · Per Kill ৳${tournament.perKill} + Top-$rankCount Ranks" else "CS / eFootball · Winner Prize + Per Kill ৳${tournament.perKill}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ArenaCyan,
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close")
-                    }
-                }
-                HorizontalDivider(color = arenaColors.cardBorder)
-
-                if (participants.isEmpty()) {
-                    var fallbackSearch by remember { mutableStateOf("") }
-                    val filteredFallbackUsers = remember(allUsers, fallbackSearch) {
-                        val q = fallbackSearch.trim()
-                        if (q.isEmpty()) allUsers
-                        else allUsers.filter {
-                            it.gamerTag.contains(q, ignoreCase = true) ||
-                                it.email.contains(q, ignoreCase = true) ||
-                                it.playerUid.contains(q, ignoreCase = true)
-                        }
-                    }
-                    var selectedFallbackUser by remember { mutableStateOf(allUsers.firstOrNull()) }
-                    var prizeText by remember { mutableStateOf(tournament.totalPrize.toString()) }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ArenaAmberPillBg,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = "No joined players found in participants list for #${tournament.matchCode}. You can still manually search and select a user below:",
-                                color = ArenaAmberPillText,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(12.dp),
-                            )
-                        }
-                        OutlinedTextField(
-                            value = fallbackSearch,
-                            onValueChange = { fallbackSearch = it },
-                            label = { Text("Search player by Game ID, email, or #UID") },
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        filteredFallbackUsers.take(30).forEach { u ->
-                            val picked = selectedFallbackUser?.userId == u.userId
-                            Surface(
-                                onClick = { selectedFallbackUser = u },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (picked) arenaColors.accentOrangeSoft else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, if (picked) ArenaOrange else arenaColors.cardBorder),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    "${u.gamerTag} · ${u.playerUid} · ${u.email.ifBlank { "Player" }}",
-                                    color = if (picked) ArenaOrange else MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                            }
-                        }
-                        OutlinedTextField(
-                            value = prizeText,
-                            onValueChange = { prizeText = it.filter(Char::isDigit) },
-                            label = { Text("Winner Prize Amount (৳)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Button(
-                            onClick = {
-                                val winner = selectedFallbackUser
-                                val amount = prizeText.toLongOrNull() ?: 0L
-                                if (winner != null && amount > 0L) onFallbackSingleAward(winner, amount)
-                            },
-                            enabled = !isBusy && selectedFallbackUser != null && (prizeText.toLongOrNull() ?: 0L) > 0L,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0FA958)),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                        ) { Text("Award & Complete Match") }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (isBr) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("Editable Rank Prizes (৳)", style = MaterialTheme.typography.labelLarge, color = ArenaOrange)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(3 to "Top 3", 5 to "Top 5").forEach { (rc, lbl) ->
-                                        val picked = rankCount == rc
-                                        Surface(
-                                            onClick = {
-                                                rankCount = rc
-                                                if (rc == 3) {
-                                                    rankMap.entries.filter { it.value > 3 }.map { it.key }.forEach { uid ->
-                                                        rankMap[uid] = 0
-                                                    }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (picked) ArenaOrange else MaterialTheme.colorScheme.surfaceVariant,
-                                            modifier = Modifier.minimumInteractiveComponentSize().height(36.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                                                Text(lbl, color = if (picked) Color.White else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                (1..3).forEach { r ->
-                                    OutlinedTextField(
-                                        value = rankPrizeInputs[r] ?: "0",
-                                        onValueChange = { v -> rankPrizeInputs[r] = v.filter(Char::isDigit).take(6) },
-                                        label = { Text("#$r Prize") },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                            if (rankCount == 5) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                    (4..5).forEach { r ->
-                                        OutlinedTextField(
-                                            value = rankPrizeInputs[r] ?: "0",
-                                            onValueChange = { v -> rankPrizeInputs[r] = v.filter(Char::isDigit).take(6) },
-                                            label = { Text("#$r Prize") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            OutlinedTextField(
-                                value = rankPrizeInputs[1] ?: tournament.totalPrize.toString(),
-                                onValueChange = { v -> rankPrizeInputs[1] = v.filter(Char::isDigit).take(6) },
-                                label = { Text("Winner (#1) Prize (৳)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-
-                        HorizontalDivider(color = arenaColors.cardBorder)
-                        Text("Joined Players · Pay One-by-One or All Together", style = MaterialTheme.typography.labelLarge)
-
-                        participants.sortedBy { it.slotNumber }.forEach { p ->
-                            val killsText = killsTextMap[p.userId] ?: "0"
-                            val kills = (killsText.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
-                            val killMoneyText = killMoneyTextMap[p.userId] ?: (kills * tournament.perKill.coerceAtLeast(0L)).toString()
-                            val killMoney = (killMoneyText.toLongOrNull() ?: 0L).coerceAtLeast(0L)
-                            val rank = rankMap[p.userId] ?: 0
-                            val rankPrizeText = if (rank > 0) {
-                                playerRankPrizeTextMap[p.userId] ?: (rankPrizeInputs[rank] ?: "0")
-                            } else {
-                                "0"
-                            }
-                            val rankPrize = if (rank > 0) (rankPrizeText.toLongOrNull() ?: 0L).coerceAtLeast(0L) else 0L
-                            val totalCredit = killMoney + rankPrize
-                            val alreadyPaid = p.settled || p.paidAmount > 0L
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(
-                                    1.dp,
-                                    when {
-                                        totalCredit > 0L -> ArenaOrange.copy(alpha = 0.75f)
-                                        alreadyPaid -> arenaColors.accentGreen.copy(alpha = 0.7f)
-                                        else -> arenaColors.cardBorder
-                                    },
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("Slot #${p.slotNumber} · ${p.gamerTag}", style = MaterialTheme.typography.titleSmall)
-                                            if (p.teamNames.size > 1) {
-                                                Text(p.teamNames.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            if (alreadyPaid) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = arenaColors.accentGreenContainer,
-                                                    modifier = Modifier.padding(top = 4.dp),
-                                                ) {
-                                                    Text(
-                                                        text = "PAID ৳${p.paidAmount} (Kills ${p.paidKills}${if (p.paidRank > 0) ", #${p.paidRank}" else ""})",
-                                                        color = arenaColors.accentGreen,
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Text(
-                                            text = "৳$totalCredit",
-                                            color = if (totalCredit > 0L) ArenaOrange else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-
-                                    // Kills stepper + direct typed Kills input
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = "Kills (৳${tournament.perKill}/kill):",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Surface(
-                                                onClick = { if (kills > 0L) updateKillsFor(p.userId, kills - 1L) },
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                                modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(Icons.Rounded.Remove, contentDescription = "Decrease kills", modifier = Modifier.size(16.dp))
-                                                }
-                                            }
-                                            OutlinedTextField(
-                                                value = killsTextMap[p.userId] ?: "0",
-                                                onValueChange = { raw ->
-                                                    val digits = raw.filter(Char::isDigit).take(3)
-                                                    killsTextMap[p.userId] = digits
-                                                    val parsed = (digits.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
-                                                    killMoneyTextMap[p.userId] = (parsed * tournament.perKill.coerceAtLeast(0L)).toString()
-                                                },
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                singleLine = true,
-                                                modifier = Modifier.width(68.dp).testTag("admin_kills_input_${p.userId}"),
-                                            )
-                                            Surface(
-                                                onClick = { updateKillsFor(p.userId, kills + 1L) },
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                                modifier = Modifier.minimumInteractiveComponentSize().size(40.dp),
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(Icons.Rounded.Add, contentDescription = "Increase kills", modifier = Modifier.size(16.dp))
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // Rank selector including No Rank (Kill Only) + Booyah (#1)
-                                    val rankOptions = if (isBr) (0..rankCount).toList() else listOf(0, 1)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        rankOptions.forEach { r ->
-                                            val picked = rank == r
-                                            val chipLabel = when (r) {
-                                                0 -> "No Rank (Kill Only)"
-                                                1 -> if (isBr) "#1 Booyah" else "Winner (#1)"
-                                                else -> "#$r"
-                                            }
-                                            Surface(
-                                                onClick = {
-                                                    if (r > 0) {
-                                                        rankMap.entries.filter { it.value == r && it.key != p.userId }
-                                                            .map { it.key }
-                                                            .forEach { otherUid ->
-                                                                rankMap[otherUid] = 0
-                                                                playerRankPrizeTextMap[otherUid] = "0"
-                                                            }
-                                                        rankMap[p.userId] = r
-                                                        playerRankPrizeTextMap[p.userId] = rankPrizeInputs[r] ?: "0"
-                                                    } else {
-                                                        rankMap[p.userId] = 0
-                                                        playerRankPrizeTextMap[p.userId] = "0"
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = if (picked) ArenaOrange else MaterialTheme.colorScheme.surface,
-                                                border = BorderStroke(1.dp, if (picked) ArenaOrange else arenaColors.cardBorder),
-                                                modifier = Modifier.minimumInteractiveComponentSize().height(40.dp),
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                                                    Text(
-                                                        text = chipLabel,
-                                                        color = if (picked) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // Direct editable Kill Money (৳) + Booyah/Rank Prize (৳)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedTextField(
-                                            value = killMoneyText,
-                                            onValueChange = { raw -> killMoneyTextMap[p.userId] = raw.filter(Char::isDigit).take(6) },
-                                            label = { Text("Kill Money (৳)") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f).testTag("admin_kill_money_input_${p.userId}"),
-                                        )
-                                        OutlinedTextField(
-                                            value = if (rank > 0) rankPrizeText else "0",
-                                            onValueChange = { raw ->
-                                                if (rank > 0) {
-                                                    playerRankPrizeTextMap[p.userId] = raw.filter(Char::isDigit).take(6)
-                                                }
-                                            },
-                                            enabled = rank > 0,
-                                            label = {
-                                                Text(
-                                                    when {
-                                                        rank == 1 && isBr -> "Booyah #1 (৳)"
-                                                        rank > 0 -> "Rank #$rank (৳)"
-                                                        else -> "Rank (Kill Only)"
-                                                    }
-                                                )
-                                            },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f).testTag("admin_rank_prize_input_${p.userId}"),
-                                        )
-                                    }
-
-                                    Text(
-                                        text = "Kill ৳$killMoney + ${if (rank > 0) "${if (rank == 1 && isBr) "#1 Booyah" else "Rank #$rank"} ৳$rankPrize" else "Kill Only"} = Pay ৳$totalCredit",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (totalCredit > 0L) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-
-                                    // Individual Pay / Save Result button (also enabled for 0-kill / ৳0!)
-                                    val canPayThisPlayer = !isBusy
-                                    Button(
-                                        onClick = {
-                                            onPaySingle(p, kills, killMoney, rank, rankPrize) {
-                                                killsTextMap[p.userId] = "0"
-                                                killMoneyTextMap[p.userId] = "0"
-                                                rankMap[p.userId] = 0
-                                                playerRankPrizeTextMap[p.userId] = "0"
-                                            }
-                                        },
-                                        enabled = canPayThisPlayer,
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (totalCredit > 0L) Color(0xFF0FA958) else MaterialTheme.colorScheme.secondaryContainer,
-                                            contentColor = if (totalCredit > 0L) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
-                                        ),
-                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("admin_pay_single_${p.userId}"),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (totalCredit > 0L) Icons.Rounded.Payments else Icons.Rounded.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = when {
-                                                alreadyPaid && totalCredit > 0L -> "Add Bonus Pay ৳$totalCredit to ${p.gamerTag}"
-                                                alreadyPaid -> "Update Result (৳0) · ${p.gamerTag}"
-                                                totalCredit == 0L -> "Save 0-Kill Result (৳0) · ${p.gamerTag}"
-                                                else -> "Pay ৳$totalCredit to ${p.gamerTag}"
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    val unpaidParticipants = participants.filter { !it.settled && it.paidAmount == 0L }
-                    val totalPendingPayout = unpaidParticipants.sumOf { p ->
-                        val k = (killsTextMap[p.userId]?.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
-                        val kMoney = (killMoneyTextMap[p.userId]?.toLongOrNull()
-                            ?: (k * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
-                        val r = rankMap[p.userId] ?: 0
-                        val rPrize = if (r > 0) ((playerRankPrizeTextMap[p.userId] ?: rankPrizeInputs[r])?.toLongOrNull() ?: 0L).coerceAtLeast(0L) else 0L
-                        kMoney + rPrize
-                    }
-                    val anyAlreadyPaid = participants.any { it.settled || it.paidAmount > 0L }
-                    val canSubmitBatch = !isBusy && unpaidParticipants.isNotEmpty()
-
-                    HorizontalDivider(color = arenaColors.cardBorder)
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (canSubmitBatch || anyAlreadyPaid) arenaColors.accentGreenContainer else ArenaAmberPillBg,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = when {
-                                    canSubmitBatch && totalPendingPayout > 0L -> "Unpaid Batch Ready: ৳$totalPendingPayout (${unpaidParticipants.size} players)"
-                                    canSubmitBatch -> "${unpaidParticipants.size} players ready to save (including ৳0 / 0-kill)"
-                                    anyAlreadyPaid -> "Settled ৳${participants.sumOf { it.paidAmount }} total. Tap Complete Match when done."
-                                    else -> "Set kills/rank per player (0-kill allowed), then save."
-                                },
-                                color = if (canSubmitBatch || anyAlreadyPaid) arenaColors.accentGreen else ArenaAmberPillText,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (tournament.parsedStatus != TournamentStatus.COMPLETED) {
-                                OutlinedButton(
-                                    onClick = onMarkCompleted,
-                                    enabled = !isBusy && anyAlreadyPaid,
-                                    shape = RoundedCornerShape(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("admin_complete_match_button"),
-                                ) {
-                                    Text("Complete Match", maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = onDismiss,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                ) {
-                                    Text("Close")
-                                }
-                            }
-                            Button(
-                                onClick = {
-                                    val settlements = unpaidParticipants.map { p ->
-                                        val k = (killsTextMap[p.userId]?.toLongOrNull() ?: 0L).coerceIn(0L, 100L)
-                                        val kMoney = (killMoneyTextMap[p.userId]?.toLongOrNull()
-                                            ?: (k * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
-                                        val r = rankMap[p.userId] ?: 0
-                                        val rPrize = if (r > 0) ((playerRankPrizeTextMap[p.userId] ?: rankPrizeInputs[r])?.toLongOrNull() ?: 0L).coerceAtLeast(0L) else 0L
-                                        PlayerSettlementInput(
-                                            userId = p.userId,
-                                            gamerTag = p.gamerTag,
-                                            kills = k,
-                                            rankPosition = r,
-                                            rankPrize = rPrize,
-                                            killBonusOverride = kMoney,
-                                        )
-                                    }
-                                    onSettle(settlements)
-                                },
-                                enabled = canSubmitBatch,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0FA958)),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                modifier = Modifier.weight(1f).height(48.dp),
-                            ) {
-                                Text(
-                                    text = if (isBusy) "Settling..." else "Save All & Complete",
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun ModePresetsDialog(
@@ -2689,6 +2183,7 @@ private fun AdminPlayersTab(
 ) {
     val arenaColors = LocalArenaColors.current
     var query by remember { mutableStateOf("") }
+    var filterMode by remember { mutableIntStateOf(0) } // 0=All, 1=Active, 2=Banned, 3=Has Balance, 4=Staff
     var selectedPlayer by remember { mutableStateOf<UserProfile?>(null) }
     var showModeratorsDialog by remember { mutableStateOf(false) }
 
@@ -2696,14 +2191,32 @@ private fun AdminPlayersTab(
         moderators.filter { it.active }.map { it.userId }.toSet()
     }
 
-    val filtered = remember(allUsers, query) {
-        if (query.isBlank()) allUsers
-        else allUsers.filter {
-            it.gamerTag.contains(query, true) ||
-                it.displayName.contains(query, true) ||
-                it.playerUid.contains(query, true) ||
-                it.email.contains(query, true) ||
-                it.freeFireUid.contains(query, true)
+    val totalDepositPool = remember(allUsers) { allUsers.sumOf { it.balance } }
+    val totalWinningPool = remember(allUsers) { allUsers.sumOf { it.winningBalance } }
+    val bannedCount = remember(allUsers) { allUsers.count { it.banned } }
+
+    val filtered = remember(allUsers, query, filterMode, activeModIds) {
+        val byFilter = when (filterMode) {
+            1 -> allUsers.filter { !it.banned }
+            2 -> allUsers.filter { it.banned }
+            3 -> allUsers.filter { it.balance > 0L || it.winningBalance > 0L }
+            4 -> allUsers.filter { it.email.equals(ADMIN_EMAIL, ignoreCase = true) || it.userId in activeModIds }
+            else -> allUsers
+        }
+        if (query.isBlank()) {
+            byFilter
+        } else {
+            val q = query.trim()
+            byFilter.filter {
+                it.gamerTag.contains(q, true) ||
+                    it.displayName.contains(q, true) ||
+                    it.playerUid.contains(q, true) ||
+                    it.email.contains(q, true) ||
+                    it.freeFireUid.contains(q, true) ||
+                    it.phone.contains(q, true) ||
+                    it.referralCode.contains(q, true) ||
+                    it.userId.contains(q, true)
+            }
         }
     }
 
@@ -2761,27 +2274,85 @@ private fun AdminPlayersTab(
             Spacer(Modifier.height(6.dp))
         }
 
+        // Unified Users Directory Summary Strip
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AdminKpiChip("মোট ইউজার", allUsers.size.toString(), ArenaCyan, Modifier.weight(1f))
+            AdminKpiChip("মোট ডিপোজিট", "৳$totalDepositPool", ArenaOrange, Modifier.weight(1f))
+            AdminKpiChip("মোট উইনিং", "৳$totalWinningPool", arenaColors.accentGreen, Modifier.weight(1f))
+            AdminKpiChip("ব্যানড", bannedCount.toString(), if (bannedCount > 0) arenaColors.accentRed else MaterialTheme.colorScheme.onSurfaceVariant, Modifier.weight(1f))
+        }
+
+        Spacer(Modifier.height(8.dp))
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search players by Game ID Name or email...") },
+            placeholder = { Text("নাম, ইমেইল, ফোন, FF UID বা Player UID দিয়ে খুঁজুন...") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = ArenaCyan) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    }
+                }
+            },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("admin_user_search_input"),
         )
+        Spacer(Modifier.height(8.dp))
+
+        val filterLabels = listOf(
+            "সবাই (${allUsers.size})",
+            "অ্যাক্টিভ (${allUsers.size - bannedCount})",
+            "ব্যানড ($bannedCount)",
+            "ব্যালেন্স আছে",
+            "মড/অ্যাডমিন",
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            filterLabels.forEachIndexed { idx, label ->
+                val selected = filterMode == idx
+                Surface(
+                    onClick = { filterMode = idx },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) ArenaCyan else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (selected) ArenaCyan else arenaColors.cardBorder),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("admin_user_filter_$idx"),
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            color = if (selected) Color(0xFF041122) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Tap any player card to view account details, add/adjust money, or ban/unban",
+            text = "যেকোনো প্লেয়ারের কার্ডে ট্যাপ করলেই তার সম্পূর্ণ অ্যাকাউন্ট প্রোফাইল, ওয়ালেট, গেম UID ও কন্ট্রোল দেখতে পাবেন",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.padding(16.dp)) {
                 EmptyStateCard(
                     icon = Icons.Rounded.Groups,
-                    title = "No Players Found",
-                    subtitle = "Players who sign in with Google automatically appear in this live roster.",
+                    title = "কোনো ইউজার পাওয়া যায়নি",
+                    subtitle = "সার্চ বা ফিল্টার পরিবর্তন করে দেখুন — Google দিয়ে সাইন-ইন করা সব প্লেয়ার এখানে লাইভ দেখা যায়।",
                 )
             }
         } else {
@@ -2810,7 +2381,7 @@ private fun AdminPlayersTab(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(42.dp)
+                                        .size(44.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(if (u.banned) arenaColors.accentRedContainer else arenaColors.accentOrangeSoft),
                                     contentAlignment = Alignment.Center,
@@ -2825,7 +2396,13 @@ private fun AdminPlayersTab(
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(u.gamerTag.ifBlank { u.displayName }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                        Text(
+                                            text = u.gamerTag.ifBlank { u.displayName },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
                                         if (isOwnerUser) {
                                             Surface(shape = RoundedCornerShape(6.dp), color = arenaColors.accentOrangeSoft) {
                                                 Text("OWNER", color = ArenaOrange, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
@@ -2853,6 +2430,23 @@ private fun AdminPlayersTab(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    val uidSummary = buildList {
+                                        if (u.playerUid.isNotBlank()) add("UID ${u.playerUid}")
+                                        if (u.freeFireUid.isNotBlank()) add("FF ${u.freeFireUid}")
+                                        if (u.phone.isNotBlank()) add(u.phone)
+                                    }.joinToString(" · ")
+                                    if (uidSummary.isNotBlank()) {
+                                        Text(
+                                            text = uidSummary,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontSize = 10.sp,
+                                            ),
+                                            color = ArenaCyan,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text("Bal: ৳${u.balance}", color = ArenaOrange, style = MaterialTheme.typography.labelLarge)
@@ -2869,10 +2463,10 @@ private fun AdminPlayersTab(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Surface(shape = RoundedCornerShape(8.dp), color = arenaColors.accentGreenContainer) {
+                                Surface(shape = RoundedCornerShape(8.dp), color = ArenaCyan.copy(alpha = 0.14f)) {
                                     Text(
-                                        text = "Manage Wallet / Ban →",
-                                        color = arenaColors.accentGreen,
+                                        text = "সম্পূর্ণ প্রোফাইল দেখুন →",
+                                        color = ArenaCyan,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     )
@@ -2911,8 +2505,8 @@ private fun AdminPlayersTab(
             onAdjustBalance = { bucket, delta, note ->
                 onAdjustUserBalance(target, bucket, delta, note) {}
             },
-            onSaveDetails = { name, tag, ffUid ->
-                onUpdatePlayerDetails(target, name, tag, ffUid, target.phone) {}
+            onSaveDetails = { dName, gTag, ffUid, phone ->
+                onUpdatePlayerDetails(target, dName, gTag, ffUid, phone) {}
             },
             onToggleBan = { banFlag, reason ->
                 onSetUserBan(target, banFlag, reason) {}
@@ -3101,7 +2695,7 @@ private fun AdminPlayerDetailDialog(
     onCopyToast: (String) -> Unit,
     onDismiss: () -> Unit,
     onAdjustBalance: (String, Long, String) -> Unit,
-    onSaveDetails: (String, String, String) -> Unit,
+    onSaveDetails: (String, String, String, String) -> Unit,
     onToggleBan: (Boolean, String) -> Unit,
     onToggleModerator: () -> Unit,
 ) {
@@ -3111,9 +2705,22 @@ private fun AdminPlayerDetailDialog(
     var amountText by remember { mutableStateOf("100") }
     var noteText by remember { mutableStateOf("") }
     var editingInfo by remember { mutableStateOf(false) }
+    var editDisplayName by remember(player) { mutableStateOf(player.displayName) }
     var editTag by remember(player) { mutableStateOf(player.gamerTag.ifBlank { player.displayName }) }
+    var editFfUid by remember(player) { mutableStateOf(player.freeFireUid) }
+    var editPhone by remember(player) { mutableStateOf(player.phone) }
     var banReasonInput by remember(player) { mutableStateOf(player.banReason) }
     val ownerLockedForMod = isTargetOwner && !isPrimaryAdmin
+    val joinedLabel = remember(player.createdAt) {
+        val millis = player.createdAt?.toDate()?.time
+        if (millis != null && millis > 0L) {
+            val fmt = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US)
+            fmt.timeZone = TimeZone.getTimeZone("Asia/Dhaka")
+            "${fmt.format(Date(millis))} BD"
+        } else {
+            "Synced Profile"
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -3125,7 +2732,7 @@ private fun AdminPlayerDetailDialog(
             border = BorderStroke(1.dp, arenaColors.cardBorder),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 680.dp)
+                .heightIn(max = 700.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .imePadding(),
         ) {
@@ -3155,19 +2762,48 @@ private fun AdminPlayerDetailDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, arenaColors.cardBorder),
+                        border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "সম্পূর্ণ অ্যাকাউন্ট প্রোফাইল",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = ArenaCyan,
+                            )
+                            HorizontalDivider(color = arenaColors.cardBorder.copy(alpha = 0.5f))
+                            DetailRow("Display Name", player.displayName.ifBlank { "Player" })
                             DetailRow("Game ID Name", player.gamerTag.ifBlank { player.displayName })
-                            DetailRow("Player UID", player.playerUid)
-                            DetailRow("Email", player.email.ifBlank { "Google Account (${player.userId.take(8)}…)" })
-                            DetailRow("Invite Code", player.referralCode)
+                            DetailRow("Player UID", player.playerUid.ifBlank { "—" })
+                            DetailRow("Game / FF UID", player.freeFireUid.ifBlank { "Not set" })
+                            DetailRow("Gmail / Email", player.email.ifBlank { "Google Account (${player.userId.take(8)}…)" })
+                            DetailRow("Phone Number", player.phone.ifBlank { "Not set" })
+                            DetailRow("Invite / Referral Code", player.referralCode.ifBlank { "—" })
+                            DetailRow("Joined On", joinedLabel)
                             DetailRow("Matches / Wins", "${player.matchesPlayed} played · ${player.matchesWon} won (${player.winRatePercent}%)")
                             DetailRow("Total Earnings", "৳${player.totalEarnings}")
-                            DetailRow("Account Status", if (player.banned) "BANNED" else if (isTargetOwner) "OWNER" else if (isTargetModerator) "MODERATOR" else "ACTIVE")
+                            DetailRow("Deposit Balance", "৳${player.balance}")
+                            DetailRow("Winning Balance", "৳${player.winningBalance}")
+                            DetailRow("Notifications", if (player.notificationsEnabled) "Enabled" else "Off")
+                            DetailRow("Device Guard", if (player.deviceKey.isNotBlank()) "Protected" else "Pending")
+                            DetailRow(
+                                "Account Status",
+                                when {
+                                    player.banned -> "BANNED${if (player.banReason.isNotBlank()) " (${player.banReason})" else ""}"
+                                    isTargetOwner -> "OWNER"
+                                    isTargetModerator -> "MODERATOR"
+                                    else -> "ACTIVE"
+                                },
+                            )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Deposit: ৳${player.balance}  |  Winning: ৳${player.winningBalance}", color = arenaColors.accentGreen, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                Text(
+                                    text = "Firebase UID: ${player.userId}",
+                                    color = ArenaCyan,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily, fontSize = 10.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 IconButton(onClick = {
                                     clipboard.setText(AnnotatedString(player.userId))
                                     onCopyToast("User ID copied!")
@@ -3332,7 +2968,7 @@ private fun AdminPlayerDetailDialog(
                             }
                         }
 
-                        // Toggleable Edit Player Details (Game ID Name)
+                        // Toggleable Edit Player Details
                         OutlinedButton(
                             onClick = { editingInfo = !editingInfo },
                             shape = RoundedCornerShape(12.dp),
@@ -3340,22 +2976,52 @@ private fun AdminPlayerDetailDialog(
                         ) {
                             Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (editingInfo) "Hide Edit Details" else "Edit Game ID Name")
+                            Text(if (editingInfo) "Hide Edit Details" else "Edit Profile Details (Name / UID / Phone)")
                         }
 
                         if (editingInfo) {
-                            OutlinedTextField(value = editTag, onValueChange = { editTag = it.take(30) }, label = { Text("Game ID Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                value = editDisplayName,
+                                onValueChange = { editDisplayName = it.take(36) },
+                                label = { Text("Display Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = editTag,
+                                onValueChange = { editTag = it.take(30) },
+                                label = { Text("Game ID Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = editFfUid,
+                                onValueChange = { editFfUid = it.take(24) },
+                                label = { Text("Free Fire / Game UID") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = editPhone,
+                                onValueChange = { editPhone = it.take(20) },
+                                label = { Text("Phone Number") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             Button(
                                 onClick = {
-                                    val clean = editTag.trim()
-                                    onSaveDetails(clean, clean, "")
+                                    val cleanTag = editTag.trim()
+                                    val cleanName = editDisplayName.trim().ifBlank { cleanTag }
+                                    onSaveDetails(cleanName, cleanTag, editFfUid.trim(), editPhone.trim())
+                                    editingInfo = false
                                 },
                                 enabled = !isBusy && editTag.trim().isNotEmpty(),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                             ) {
-                                Text("Save Game ID Name")
+                                Text("Save Profile Details")
                             }
                         }
                     }
@@ -4340,3 +4006,745 @@ private fun StepperUnitControl(
 private fun formatStartLabel(targetMillis: Long): String {
     return ArenaCatalog.formatMatchDateTime(targetMillis, "Starting Soon")
 }
+
+private object ProofBitmapCache {
+    private val cache = LruCache<String, ImageBitmap>(24)
+
+    fun get(key: String): ImageBitmap? = if (key.isBlank()) null else cache.get(key)
+
+    fun put(key: String, bitmap: ImageBitmap) {
+        if (key.isNotBlank()) cache.put(key, bitmap)
+    }
+
+    fun remove(key: String) {
+        if (key.isNotBlank()) cache.remove(key)
+    }
+
+    fun evictAll() {
+        cache.evictAll()
+    }
+}
+
+private fun formatRemainingProofTtl(createdAtMillis: Long, nowMillis: Long): String {
+    if (createdAtMillis <= 0L) return "২৪ ঘণ্টা মেয়াদ"
+    val remainingMs = (createdAtMillis + ArenaRepository.MATCH_PROOF_TTL_MS) - nowMillis
+    if (remainingMs <= 0L) return "মেয়াদ শেষ"
+    val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(1L)
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0L) "বাকি: ${hours} ঘ. ${minutes} মি." else "বাকি: ${minutes} মি."
+}
+
+private fun formatProofCreatedTime(createdAtMillis: Long): String {
+    if (createdAtMillis <= 0L) return "সময় অজানা"
+    val fmt = SimpleDateFormat("dd MMM, hh:mm a", Locale.US)
+    fmt.timeZone = TimeZone.getTimeZone("Asia/Dhaka")
+    return fmt.format(Date(createdAtMillis))
+}
+
+private fun computeProofSampleSize(width: Int, height: Int, maxDimPx: Int): Int {
+    if (width <= 0 || height <= 0 || maxDimPx <= 0) return 1
+    var sample = 1
+    var halfW = width / 2
+    var halfH = height / 2
+    while ((halfW / sample) >= maxDimPx || (halfH / sample) >= maxDimPx) {
+        sample *= 2
+    }
+    val longest = maxOf(width, height)
+    while ((longest / sample) > maxDimPx * 2) {
+        sample *= 2
+    }
+    return sample.coerceAtLeast(1)
+}
+
+@Composable
+private fun AdminMatchProofsTab(
+    matchProofs: List<com.example.data.model.MatchProof>,
+    isBusy: Boolean,
+    onCopyToast: (String) -> Unit,
+    onReviewProof: (String, String, String, () -> Unit) -> Unit,
+    onDeleteProof: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onPurgeExpiredProofs: (Boolean, (Int) -> Unit) -> Unit = { _, _ -> },
+    onClearAllProofs: (() -> Unit) -> Unit = {},
+) {
+    val arenaColors = LocalArenaColors.current
+    val isDark = arenaColors.isDark
+    val cardSurface = if (isDark) Color(0xFF132238) else Color.White
+    val cardBorder = arenaColors.cardBorder
+
+    var filterStatus by remember { mutableStateOf("ALL") }
+    var selectedProofForPreview by remember { mutableStateOf<com.example.data.model.MatchProof?>(null) }
+    var processingProofId by remember { mutableStateOf<String?>(null) }
+    var showClearAllConfirm by remember { mutableStateOf(false) }
+    var isPurging by remember { mutableStateOf(false) }
+    var lastPurgedCount by remember { mutableIntStateOf(0) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var visibleCount by remember(filterStatus) { mutableIntStateOf(20) }
+
+    // Auto-purge proofs older than 24h when tab opens and every 15 minutes while open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            onPurgeExpiredProofs(true) { purged ->
+                if (purged > 0) {
+                    lastPurgedCount = purged
+                    ProofBitmapCache.evictAll()
+                }
+            }
+            delay(15L * 60L * 1000L)
+        }
+    }
+
+    // Keep remaining-time labels fresh without per-second list recompositions.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+
+    val activeProofs = remember(matchProofs, nowMillis) {
+        val cutoff = nowMillis - ArenaRepository.MATCH_PROOF_TTL_MS
+        matchProofs.filter { proof ->
+            val createdMs = proof.createdAt?.toDate()?.time ?: 0L
+            createdMs <= 0L || createdMs >= cutoff
+        }
+    }
+
+    val filteredProofs = remember(activeProofs, filterStatus) {
+        if (filterStatus == "ALL") activeProofs
+        else activeProofs.filter { it.status.uppercase() == filterStatus }
+    }
+
+    val visibleProofs = remember(filteredProofs, visibleCount) {
+        filteredProofs.take(visibleCount)
+    }
+    val remainingCount = (filteredProofs.size - visibleProofs.size).coerceAtLeast(0)
+
+    val pendingCount = remember(activeProofs) { activeProofs.count { it.status.uppercase() == "PENDING" } }
+    val approvedCount = remember(activeProofs) { activeProofs.count { it.status.uppercase() == "APPROVED" } }
+    val rejectedCount = remember(activeProofs) { activeProofs.count { it.status.uppercase() == "REJECTED" } }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // 24-hour auto-reset & manual maintenance bar
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isDark) Color(0xFF0E1D33) else Color(0xFFF8FAFC),
+            border = BorderStroke(1.dp, if (isDark) ArenaCyan.copy(alpha = 0.28f) else cardBorder),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = "Auto reset timer",
+                        tint = ArenaCyan,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "সক্রিয়: ${activeProofs.size}টি · ২৪ ঘণ্টা পর অটো-ডিলিট",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (lastPurgedCount > 0) {
+                            Text(
+                                text = "পুরোনো ${lastPurgedCount}টি স্ক্রিনশট অটো-ডিলিট হয়েছে",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF22C55E),
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = {
+                            if (!isPurging && !isBusy) {
+                                isPurging = true
+                                nowMillis = System.currentTimeMillis()
+                                onPurgeExpiredProofs(false) { purged ->
+                                    isPurging = false
+                                    if (purged > 0) {
+                                        lastPurgedCount = purged
+                                        ProofBitmapCache.evictAll()
+                                    } else {
+                                        onCopyToast("২৪ ঘণ্টার পুরোনো কোনো স্ক্রিনশট নেই।")
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !isPurging && !isBusy,
+                        modifier = Modifier.testTag("purge_expired_proofs_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "পুরোনো স্ক্রিনশট পরিষ্কার করুন",
+                            tint = ArenaCyan,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showClearAllConfirm = true },
+                        enabled = !isBusy && !isPurging && activeProofs.isNotEmpty(),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("reset_all_proofs_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = null,
+                            tint = Color(0xFFEF4444),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "সব রিসেট",
+                            color = Color(0xFFEF4444),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                "ALL" to "সব (${activeProofs.size})",
+                "PENDING" to "পেন্ডিং ($pendingCount)",
+                "APPROVED" to "অনুমোদিত ($approvedCount)",
+                "REJECTED" to "বাতিল ($rejectedCount)",
+            ).forEach { (st, lbl) ->
+                val active = filterStatus == st
+                Surface(
+                    onClick = { filterStatus = st },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (active) ArenaOrange else cardSurface,
+                    border = BorderStroke(1.dp, if (active) ArenaOrange else cardBorder),
+                    modifier = Modifier.height(48.dp).testTag("proof_filter_${st.lowercase()}"),
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = lbl,
+                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredProofs.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                EmptyStateCard(
+                    icon = Icons.Rounded.VerifiedUser,
+                    title = "কোনো স্ক্রিনশট প্রুফ নেই",
+                    subtitle = "প্লেয়াররা ক্লাশ স্কোয়াড বা লোন উলফ ম্যাচের স্ক্রিনশট সাবমিট করলে এখানে দেখাবে। ২৪ ঘণ্টা পর সেগুলো অটোমেটিক ডিলিট হয়ে যাবে।",
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                items(
+                    items = visibleProofs,
+                    key = { proof ->
+                        proof.id.ifBlank {
+                            "${proof.matchId}_${proof.userId}_${proof.note.hashCode()}_${proof.createdAt?.toDate()?.time ?: 0L}"
+                        }
+                    },
+                ) { proof ->
+                    val createdMs = proof.createdAt?.toDate()?.time ?: 0L
+                    val ttlLabel = remember(createdMs, nowMillis) {
+                        formatRemainingProofTtl(createdMs, nowMillis)
+                    }
+                    val timeLabel = remember(createdMs) {
+                        formatProofCreatedTime(createdMs)
+                    }
+                    val thumbCacheKey = remember(proof.matchId, proof.id, createdMs) {
+                        "${proof.matchId}_${proof.id}_$createdMs"
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = cardSurface,
+                        border = BorderStroke(1.dp, cardBorder),
+                        modifier = Modifier.fillMaxWidth().testTag("admin_proof_card_${proof.id}"),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = proof.matchTitle.ifBlank { "Match #${proof.matchId}" },
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "প্লেয়ার: ${proof.gamerTag} (স্লট #${proof.slotNumber})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ArenaCyan,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "$timeLabel · $ttlLabel",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    val statusColor = when (proof.status.uppercase()) {
+                                        "APPROVED" -> Color(0xFF22C55E)
+                                        "REJECTED" -> Color(0xFFEF4444)
+                                        else -> ArenaOrange
+                                    }
+                                    val statusLabel = when (proof.status.uppercase()) {
+                                        "APPROVED" -> "অনুমোদিত"
+                                        "REJECTED" -> "বাতিল"
+                                        else -> "পেন্ডিং"
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = statusColor.copy(alpha = 0.15f),
+                                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.5f)),
+                                    ) {
+                                        Text(
+                                            text = statusLabel,
+                                            color = statusColor,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (proof.matchId.isBlank() || proof.id.isBlank()) {
+                                                onCopyToast("স্ক্রিনশট আইডি পাওয়া যায়নি।")
+                                                return@IconButton
+                                            }
+                                            processingProofId = proof.id
+                                            onDeleteProof(proof.matchId, proof.id) {
+                                                ProofBitmapCache.remove(thumbCacheKey)
+                                                processingProofId = null
+                                            }
+                                        },
+                                        enabled = !isBusy && processingProofId != proof.id,
+                                        modifier = Modifier.testTag("delete_proof_${proof.id}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Delete,
+                                            contentDescription = "স্ক্রিনশট ডিলিট করুন",
+                                            tint = Color(0xFFEF4444),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (proof.note.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isDark) Color(0xFF091426) else Color(0xFFF1F5F9),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = "নোট: ${proof.note}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(8.dp),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    onClick = { selectedProofForPreview = proof },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.Black,
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
+                                        .testTag("preview_proof_thumb_${proof.id}"),
+                                ) {
+                                    Base64ImagePreview(
+                                        base64String = proof.proofImageBase64,
+                                        cacheKey = thumbCacheKey,
+                                        maxDimPx = 200,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "স্ক্রিনশট বড় করে দেখতে ছবিতে ক্লিক করুন",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = {
+                                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@Button
+                                                processingProofId = proof.id
+                                                onReviewProof(proof.matchId, proof.id, "APPROVED") {
+                                                    processingProofId = null
+                                                }
+                                            },
+                                            enabled = !isBusy && processingProofId != proof.id && proof.status.uppercase() != "APPROVED",
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.height(48.dp).testTag("approve_proof_${proof.id}"),
+                                        ) {
+                                            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("অনুমোদন", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
+                                                processingProofId = proof.id
+                                                onReviewProof(proof.matchId, proof.id, "REJECTED") {
+                                                    processingProofId = null
+                                                }
+                                            },
+                                            enabled = !isBusy && processingProofId != proof.id && proof.status.uppercase() != "REJECTED",
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.height(48.dp).testTag("reject_proof_${proof.id}"),
+                                        ) {
+                                            Icon(Icons.Rounded.Close, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("বাতিল", color = Color(0xFFEF4444), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (remainingCount > 0) {
+                    item(key = "load_more_proofs") {
+                        OutlinedButton(
+                            onClick = { visibleCount += 20 },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("load_more_proofs_button"),
+                        ) {
+                            Text(
+                                text = "আরও স্ক্রিনশট দেখুন (+${remainingCount})",
+                                color = ArenaCyan,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClearAllConfirm) {
+        Dialog(onDismissRequest = { showClearAllConfirm = false }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cardSurface,
+                border = BorderStroke(1.dp, cardBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Warning,
+                            contentDescription = null,
+                            tint = Color(0xFFEF4444),
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Text(
+                            text = "সব স্ক্রিনশট রিসেট করবেন?",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Text(
+                        text = "এখানে থাকা সবগুলো (${activeProofs.size}টি) স্ক্রিনশট স্থায়ীভাবে ডিলিট হয়ে যাবে। এই কাজটি আর ফিরিয়ে আনা যাবে না।",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { showClearAllConfirm = false },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("cancel_reset_all_proofs"),
+                        ) {
+                            Text("না, থাক")
+                        }
+                        Button(
+                            onClick = {
+                                showClearAllConfirm = false
+                                isPurging = true
+                                onClearAllProofs {
+                                    ProofBitmapCache.evictAll()
+                                    lastPurgedCount = 0
+                                    isPurging = false
+                                }
+                            },
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("confirm_reset_all_proofs"),
+                        ) {
+                            Text("হ্যাঁ, সব ডিলিট", color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedProofForPreview?.let { proof ->
+        val createdMs = proof.createdAt?.toDate()?.time ?: 0L
+        val ttlLabel = formatRemainingProofTtl(createdMs, nowMillis)
+        val timeLabel = formatProofCreatedTime(createdMs)
+        val thumbCacheKey = "${proof.matchId}_${proof.id}_$createdMs"
+
+        Dialog(
+            onDismissRequest = { selectedProofForPreview = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = cardSurface,
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${proof.gamerTag} · ${proof.matchTitle}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "$timeLabel · $ttlLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { selectedProofForPreview = null }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.Black),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Base64ImagePreview(
+                            base64String = proof.proofImageBase64,
+                            cacheKey = "",
+                            maxDimPx = 1080,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    if (proof.note.isNotBlank()) {
+                        Text(
+                            text = "নোট: ${proof.note}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@Button
+                                onReviewProof(proof.matchId, proof.id, "APPROVED") {
+                                    selectedProofForPreview = null
+                                }
+                            },
+                            enabled = !isBusy && proof.status.uppercase() != "APPROVED",
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("modal_approve_proof_button"),
+                        ) {
+                            Text("অনুমোদন", color = Color.White)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
+                                onReviewProof(proof.matchId, proof.id, "REJECTED") {
+                                    selectedProofForPreview = null
+                                }
+                            },
+                            enabled = !isBusy && proof.status.uppercase() != "REJECTED",
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("modal_reject_proof_button"),
+                        ) {
+                            Text("বাতিল", color = Color(0xFFEF4444))
+                        }
+                        IconButton(
+                            onClick = {
+                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@IconButton
+                                onDeleteProof(proof.matchId, proof.id) {
+                                    ProofBitmapCache.remove(thumbCacheKey)
+                                    selectedProofForPreview = null
+                                }
+                            },
+                            enabled = !isBusy,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                .testTag("modal_delete_proof_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = "স্ক্রিনশট ডিলিট করুন",
+                                tint = Color(0xFFEF4444),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Base64ImagePreview(
+    base64String: String,
+    cacheKey: String = "",
+    maxDimPx: Int = 200,
+    contentScale: ContentScale = ContentScale.Crop,
+    modifier: Modifier = Modifier,
+) {
+    val cachedBitmap = remember(cacheKey, base64String) {
+        if (cacheKey.isNotBlank() && maxDimPx <= 320) ProofBitmapCache.get(cacheKey) else null
+    }
+    val bitmap by produceState<ImageBitmap?>(
+        initialValue = cachedBitmap,
+        key1 = cacheKey,
+        key2 = maxDimPx,
+        key3 = base64String,
+    ) {
+        if (cachedBitmap != null) {
+            value = cachedBitmap
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) {
+            try {
+                val commaIdx = base64String.indexOf(',')
+                val pureBase64 = if (commaIdx >= 0) base64String.substring(commaIdx + 1) else base64String
+                if (pureBase64.isBlank()) return@withContext null
+                val bytes = Base64.decode(pureBase64, Base64.DEFAULT)
+                if (bytes.isEmpty()) return@withContext null
+
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = computeProofSampleSize(bounds.outWidth, bounds.outHeight, maxDimPx)
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return@withContext null
+                val imageBitmap = decoded.asImageBitmap()
+                if (cacheKey.isNotBlank() && maxDimPx <= 320) {
+                    ProofBitmapCache.put(cacheKey, imageBitmap)
+                }
+                imageBitmap
+            } catch (_: Throwable) {
+                // Guard against OutOfMemoryError or corrupted Base64 payloads so Admin Panel never crashes.
+                null
+            }
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!,
+            contentDescription = "Match Victory Proof",
+            contentScale = contentScale,
+            modifier = modifier,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "প্রুফ ইমেজ",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+

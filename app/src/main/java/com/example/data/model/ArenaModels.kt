@@ -273,6 +273,15 @@ data class ModeratorAccess(
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
 
+@Keep
+@IgnoreExtraProperties
+data class SquadMemberResult(
+    val name: String = "",
+    val kills: Long = 0L,
+    val rank: Int = 0,
+    val reward: Long = 0L,
+)
+
 data class PlayerSettlementInput(
     val userId: String,
     val gamerTag: String,
@@ -280,6 +289,7 @@ data class PlayerSettlementInput(
     val rankPosition: Int = 0,
     val rankPrize: Long = 0L,
     val killBonusOverride: Long? = null,
+    val memberSettlements: List<SquadMemberResult> = emptyList(),
 )
 
 data class DepositSubmitResult(
@@ -343,9 +353,26 @@ data class MatchParticipant(
     val paidAmount: Long = 0L,
     val paidKills: Long = 0L,
     val paidRank: Int = 0,
+    val memberResults: List<SquadMemberResult> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
+
+@Keep
+@IgnoreExtraProperties
+data class MatchProof(
+    @DocumentId val id: String = "",
+    val matchId: String = "",
+    val matchTitle: String = "",
+    val userId: String = "",
+    val gamerTag: String = "",
+    val slotNumber: Long = 1L,
+    val proofImageBase64: String = "",
+    val note: String = "",
+    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
 
 @Keep
 @IgnoreExtraProperties

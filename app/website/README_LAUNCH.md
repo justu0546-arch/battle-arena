@@ -1,21 +1,14 @@
-# Battle Arena Gaming Website — ফ্রি পাবলিশ গাইড
+# Battle Arena — ওয়েবসাইট ও কাস্টম ডোমেইন (`battlearena.xyz`) সেটআপ গাইড
 
-আপনার গেমিং ওয়েবসাইটটি `app/website/index.html`-এ প্রস্তুত আছে। যেকোনো ব্রাউজারে ও Google-এ লাইভ করার একদম ফ্রি উপায়:
+আপনার ওয়েবসাইট ফাইল (`app/website/index.html`) সম্পূর্ণভাবে GitHub লিংকমুক্ত ও একই ডোমেইন থেকে সরাসরি `battle-arena.apk` ডাউনলোডের জন্য প্রস্তুত।
 
-## ১. সবচেয়ে সহজ ফ্রি উপায় — Netlify Drop (১ মিনিট)
-1. ব্রাউজারে **`https://app.netlify.com/drop`** ওপেন করুন।
-2. আপনার কম্পিউটারে থাকা `app/website` ফোল্ডারটি ড্র্যাগ-অ্যান্ড-ড্রপ করুন।
-3. সাথে সাথে একটি ফ্রি লাইভ লিংক (`https://your-site.netlify.app`) পাবেন যা Google Chrome/যেকোনো ব্রাউজারে চলবে!
+## ১. GitHub-ছাড়া স্বাধীন ফ্রি হোস্টিং (Cloudflare Pages / Netlify Drop)
+ইউজারদের কাছে কোনো GitHub লিংক বা নাম না দেখিয়ে সরাসরি ডাউনলোড দিতে:
+1. প্রোজেক্টের তৈরি হওয়া `battle-arena.apk` ফাইলটি `app/website/` ফোল্ডারের ভেতরে `index.html`-এর পাশে রাখুন।
+2. **`https://dash.cloudflare.com`** (Workers & Pages → Upload assets) অথবা **`https://app.netlify.com/drop`** ওপেন করুন।
+3. `app/website/` ফোল্ডারটি (যেখানে `index.html` ও `battle-arena.apk` একসাথে আছে) ড্র্যাগ-অ্যান্ড-ড্রপ করে দিন।
+4. Chrome থেকে সরাসরি ওই ওয়েবসাইট থেকেই APK ডাউনলোড হবে।
 
-## ২. GitHub Pages দিয়ে ফ্রি হোস্টিং
-1. AI Studio-এর **GitHub** বাটনে ক্লিক করে প্রোজেক্টটি আপনার GitHub রিপোতে পুশ করুন।
-2. GitHub-এ **Settings → Pages** খুলে Deploy from branch সিলেক্ট করুন।
-3. `app/website/index.html` ফাইলটিকে root-এ বা GitHub Actions দিয়ে লাইভ করুন (`https://username.github.io/repo-name`)।
-
-## ৩. `battlearena.xyz` বা `battlerarena-xyz.com` ডোমেইন যুক্ত করা
-- ডোমেইন (`battlearena.xyz` বা `battlerarena-xyz.com`) যেকোনো রেজিস্ট্রার (Namecheap / Porkbun / Cloudflare) থেকে কিনে নিন।
-- Netlify / Cloudflare Pages / GitHub Pages-এর **Custom Domain** অপশনে ডোমেইনটি বসিয়ে দেখানো DNS রেকর্ড যোগ করলে ফ্রি SSL (`https://`) সহ লাইভ হয়ে যাবে।
-
-## ৪. Google-এ সার্চে আনার উপায় (ফ্রি SEO)
-- ওয়েবসাইট লাইভ হওয়ার পর **Google Search Console** (`search.google.com/search-console`)-এ আপনার লিংক সাবমিট করুন।
-- `app/website/index.html`-এর `SITE_CONFIG` অংশে আপনার আসল **APK ডাউনলোড লিংক** ও **Telegram সাপোর্ট লিংক** বসাতে ভুলবেন না।
+## ২. `battlearena.xyz` ডোমেইন চালু করার ধাপ
+- ডোমেইনটি (`battlearena.xyz`) বর্তমানে কেনা/রেজিস্টার করা না থাকলে Cloudflare Registrar, Namecheap বা Porkbun থেকে রেজিস্টার করুন।
+- রেজিস্টার করার পর আপনার হোস্টিং (Cloudflare Pages বা Netlify)-এর **Custom Domain** অপশনে `battlearena.xyz` যোগ করে DNS রেকর্ড দিন — সাথে সাথে `https://battlearena.xyz` এবং সরাসরি `https://battlearena.xyz/battle-arena.apk` চালু হয়ে যাবে।

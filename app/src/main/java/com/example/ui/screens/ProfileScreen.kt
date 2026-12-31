@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -75,7 +76,9 @@ import com.example.ui.components.BattleArenaWordmark
 import com.example.ui.components.WalletBalancePill
 import com.example.ui.components.arenaCyberBackdrop
 import com.example.ui.theme.ArenaCyan
+import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalArenaColors
 
 @Composable
@@ -356,23 +359,55 @@ fun ProfileScreen(
                         )
                     }
 
-                    // Unified Player Account Details Card
+                    // Futuristic Cyber Cloud Player ID Card
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, arenaColors.cardBorder),
+                        color = if (arenaColors.isDark) Color(0xFF09132A) else MaterialTheme.colorScheme.background,
+                        border = BorderStroke(
+                            1.2.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    ArenaCyan.copy(alpha = 0.6f),
+                                    ArenaGold.copy(alpha = 0.35f),
+                                    ArenaOrange.copy(alpha = 0.55f),
+                                )
+                            ),
+                        ),
                         modifier = Modifier.fillMaxWidth().testTag("profile_account_details_card"),
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Badge, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "অ্যাকাউন্ট ডিটেইলস (Google সিঙ্কড)",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = ArenaCyan,
-                                )
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Badge, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "সাইবার প্লেয়ার আইডি কার্ড",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = ArenaCyan,
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = ArenaCyan.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.4f)),
+                                ) {
+                                    Text(
+                                        text = "battlearena.xyz · SYNCED",
+                                        color = ArenaCyan,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    )
+                                }
                             }
+                            HorizontalDivider(color = ArenaCyan.copy(alpha = 0.2f))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -391,7 +426,11 @@ fun ProfileScreen(
                                         }
                                         .padding(horizontal = 6.dp, vertical = 2.dp),
                                 ) {
-                                    Text(profile?.playerUid ?: "#00000", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = profile?.playerUid ?: "#00000",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                        fontWeight = FontWeight.Bold,
+                                    )
                                     Spacer(Modifier.width(4.dp))
                                     Icon(Icons.Rounded.ContentCopy, contentDescription = "UID কপি করুন", tint = ArenaOrange, modifier = Modifier.size(13.dp))
                                 }
@@ -414,7 +453,12 @@ fun ProfileScreen(
                                         }
                                         .padding(horizontal = 6.dp, vertical = 2.dp),
                                 ) {
-                                    Text(profile?.referralCode ?: "BA00000", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = arenaColors.accentGreen)
+                                    Text(
+                                        text = profile?.referralCode ?: "BA00000",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                        fontWeight = FontWeight.Bold,
+                                        color = arenaColors.accentGreen,
+                                    )
                                     Spacer(Modifier.width(4.dp))
                                     Icon(Icons.Rounded.ContentCopy, contentDescription = "রেফার কোড কপি করুন", tint = arenaColors.accentGreen, modifier = Modifier.size(13.dp))
                                 }
@@ -428,7 +472,7 @@ fun ProfileScreen(
                                     Text("গেম UID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(
                                         text = profile?.freeFireUid.orEmpty(),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                         color = ArenaCyan,
                                         fontWeight = FontWeight.Bold,
                                     )

@@ -119,11 +119,31 @@ test("Deposit & Withdrawal requests must start PENDING; only verified Admin can 
     updatedAt: ts,
   };
 
-  await assertSucceeds(alice.collection("walletRequests").doc("req_1").set(reqPayload));
+  const aliceDepBatch = alice.batch();
+  aliceDepBatch.set(alice.collection("usedTrxIds").doc("TXN9988AB"), {
+    userId: ALICE_UID,
+    amount: 0,
+    provider: "bKash",
+    trxId: "TXN9988AB",
+    createdAt: ts,
+  });
+  aliceDepBatch.set(alice.collection("walletRequests").doc("req_1"), reqPayload);
+  await assertSucceeds(aliceDepBatch.commit());
+
+  // Duplicate reuse of the same TrxID MUST FAIL
+  await assertFails(
+    bob.collection("usedTrxIds").doc("TXN9988AB").set({
+      userId: BOB_UID,
+      amount: 100,
+      provider: "bKash",
+      trxId: "TXN9988AB",
+      createdAt: ts,
+    })
+  );
 
   // Player cannot create pre-approved deposit without Admin-logged incomingPayments
   await assertFails(
-    alice.collection("walletRequests").doc("req_cheat").set({ ...reqPayload, amount: 300, status: "COMPLETED" })
+    alice.collection("walletRequests").doc("req_cheat").set({ ...reqPayload, reference: "CHEAT9988", amount: 300, status: "COMPLETED" })
   );
   // Player cannot approve own request
   await assertFails(
@@ -172,18 +192,19 @@ test("Strict Anti-Hack Policy: clients can NEVER auto-credit balance or tamper i
     })
   );
 
-  // Players CANNOT read or modify incomingPayments or usedTrxIds
+  // Players CANNOT read/tamper incomingPayments or list usedTrxIds
   await assertFails(alice.collection("incomingPayments").doc(realTrx).get());
-  await assertFails(alice.collection("usedTrxIds").doc(realTrx).set({
+  await assertFails(alice.collection("usedTrxIds").get());
+
+  // Player CANNOT auto-credit balance even with a matching TrxID (Admin approval is mandatory)
+  const autoCreditBatch = alice.batch();
+  autoCreditBatch.set(alice.collection("usedTrxIds").doc(realTrx), {
     userId: ALICE_UID,
     amount: 450,
     provider: "bKash",
     trxId: realTrx,
     createdAt: ts,
-  }));
-
-  // Player CANNOT auto-credit balance even with a matching TrxID (Admin approval is mandatory)
-  const autoCreditBatch = alice.batch();
+  });
   autoCreditBatch.set(alice.collection("walletRequests").doc("verified_dep_1"), {
     userId: ALICE_UID,
     playerTag: "PlayerOneFF",
@@ -204,17 +225,42 @@ test("Strict Anti-Hack Policy: clients can NEVER auto-credit balance or tamper i
   });
   await assertFails(autoCreditBatch.commit());
 
-  // Player CAN only submit a PENDING deposit request; money stays 0 until Admin approves
-  await assertSucceeds(
-    alice.collection("walletRequests").doc("pending_dep_1").set({
-      userId: ALICE_UID,
-      playerTag: "PlayerOneFF",
+  // Player CAN only submit a PENDING deposit request batched with a usedTrxIds lock; money stays 0 until Admin approves
+  const validPendingBatch = alice.batch();
+  validPendingBatch.set(alice.collection("usedTrxIds").doc(realTrx), {
+    userId: ALICE_UID,
+    amount: 450,
+    provider: "bKash",
+    trxId: realTrx,
+    createdAt: ts,
+  });
+  validPendingBatch.set(alice.collection("walletRequests").doc("pending_dep_1"), {
+    userId: ALICE_UID,
+    playerTag: "PlayerOneFF",
+    txType: "DEPOSIT",
+    amount: 450,
+    provider: "bKash",
+    reference: realTrx,
+    accountNumber: "INV-123",
+    note: "Send Money submitted · awaiting Admin payment verification",
+    status: "PENDING",
+    createdAt: ts,
+    updatedAt: ts,
+  });
+  await assertSucceeds(validPendingBatch.commit());
+  // Locked TrxID cannot be updated, deleted, or reused by Bob
+  await assertFails(alice.collection("usedTrxIds").doc(realTrx).update({ amount: 9999 }));
+  await assertFails(alice.collection("usedTrxIds").doc(realTrx).delete());
+  await assertFails(
+    bob.collection("walletRequests").doc("dup_dep_1").set({
+      userId: BOB_UID,
+      playerTag: "BobFF",
       txType: "DEPOSIT",
       amount: 450,
       provider: "bKash",
       reference: realTrx,
-      accountNumber: "INV-123",
-      note: "Send Money submitted · awaiting Admin payment verification",
+      accountNumber: "INV-999",
+      note: "Duplicate attempt",
       status: "PENDING",
       createdAt: ts,
       updatedAt: ts,
@@ -768,9 +814,26 @@ test("Admin can save permanent modePresets, publish Top-3/Top-5 rankPrizes tourn
       paidAmount: 280,
       paidKills: 3,
       paidRank: 1,
+      memberResults: [
+        { name: "AlicePro", kills: 2, rank: 1, reward: 220 },
+        { name: "AliceDuoMate", kills: 1, rank: 1, reward: 60 },
+      ],
       updatedAt: ts,
     })
   );
+
+  // Non-joined user Bob CANNOT list participants while OPEN, but CAN view full scoreboard once COMPLETED
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  await assertFails(bob.collection("tournaments").doc("m_br_top3").collection("participants").get());
+  await assertSucceeds(
+    admin.collection("tournaments").doc("m_br_top3").update({
+      status: "COMPLETED",
+      winnerTag: "AlicePro",
+      winnerPrize: 280,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertSucceeds(bob.collection("tournaments").doc("m_br_top3").collection("participants").get());
 });
 
 test("Primary Owner can appoint Moderators with operational Admin powers while blocking self-promotion and Owner tampering", async () => {

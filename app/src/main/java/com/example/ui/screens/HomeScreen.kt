@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,12 +63,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
+import kotlin.math.absoluteValue
 import com.example.R
 import com.example.data.ArenaCatalog
 import com.example.data.model.RecentWin
@@ -113,7 +120,16 @@ fun HomeScreen(
 ) {
     val arenaColors = LocalArenaColors.current
     val heroSlides = ArenaCatalog.heroSlides
-    val pagerState = rememberPagerState(pageCount = { heroSlides.size })
+    val slideCount = heroSlides.size.coerceAtLeast(1)
+    val virtualPageCount = slideCount * 400
+    val initialVirtualPage = remember(slideCount) {
+        val mid = virtualPageCount / 2
+        mid - (mid % slideCount)
+    }
+    val pagerState = rememberPagerState(
+        initialPage = initialVirtualPage,
+        pageCount = { virtualPageCount },
+    )
     val ffLiveCount = remember(tournaments) {
         tournaments.count {
             !ArenaCatalog.isEFootballMode(it.modeId) &&
@@ -129,10 +145,16 @@ fun HomeScreen(
     val liveCount = ffLiveCount + efLiveCount
     var showDepositGuideDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pagerState.currentPage) {
-        delay(4500L)
-        val next = (pagerState.currentPage + 1) % heroSlides.size
-        pagerState.animateScrollToPage(next)
+    LaunchedEffect(pagerState) {
+        while (true) {
+            delay(4200L)
+            if (!pagerState.isScrollInProgress) {
+                pagerState.animateScrollToPage(
+                    page = pagerState.currentPage + 1,
+                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                )
+            }
+        }
     }
 
     Box(
@@ -228,7 +250,7 @@ fun HomeScreen(
                             )
                         }
                         Text(
-                            text = "11 MODES",
+                            text = "battlearena.xyz",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         )
@@ -342,19 +364,22 @@ fun HomeScreen(
                 }
             }
 
-            // Hero Promo Carousel matching screenshot style
+            // Smooth Infinite Forward-Looping Hero Promo Carousel (Zero Rewind Stutter)
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     HorizontalPager(
                         state = pagerState,
+                        beyondViewportPageCount = 1,
+                        pageSpacing = 12.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(186.dp),
                     ) { page ->
-                        val slide = heroSlides[page]
+                        val actualIndex = page % slideCount
+                        val slide = heroSlides[actualIndex]
                         BouncyArenaSurface(
                             onClick = {
-                                when (page) {
+                                when (actualIndex) {
                                     0 -> if (depositGuideVideoUrl.isNotBlank()) onOpenVideoUrl(depositGuideVideoUrl) else showDepositGuideDialog = true
                                     1 -> onOpenFreeFireModes()
                                     else -> onOpenLeaderboard()
@@ -363,13 +388,21 @@ fun HomeScreen(
                             shape = RoundedCornerShape(18.dp),
                             color = Color(0xFF0E1626),
                             border = BorderStroke(1.dp, arenaColors.cardBorder),
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+                                    val scale = lerp(1f, 0.94f, pageOffset)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = lerp(1f, 0.78f, pageOffset)
+                                },
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 ArenaLocalImage(
                                     resId = slide.bannerResId,
                                     contentDescription = slide.title,
-                                    decodeSizePx = 384,
+                                    decodeSizePx = 420,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 Box(
@@ -411,13 +444,6 @@ fun HomeScreen(
                                     }
                                 }
                                 Surface(
-                                    onClick = {
-                                        when (page) {
-                                            0 -> if (depositGuideVideoUrl.isNotBlank()) onOpenVideoUrl(depositGuideVideoUrl) else showDepositGuideDialog = true
-                                            1 -> onOpenFreeFireModes()
-                                            else -> onOpenLeaderboard()
-                                        }
-                                    },
                                     shape = RoundedCornerShape(20.dp),
                                     color = ArenaOrange,
                                     modifier = Modifier
@@ -461,7 +487,7 @@ fun HomeScreen(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    if (page == 0) {
+                                    if (actualIndex == 0) {
                                         Spacer(Modifier.height(2.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             HeroMethodPill("বিকাশ", BkashPink)
@@ -474,18 +500,29 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    val activeSlideIndex = pagerState.currentPage % slideCount
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        repeat(heroSlides.size) { idx ->
-                            val active = pagerState.currentPage == idx
+                        repeat(slideCount) { idx ->
+                            val active = activeSlideIndex == idx
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (active) 26.dp else 7.dp,
+                                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                                label = "heroDot_$idx",
+                            )
+                            val dotColor by animateColorAsState(
+                                targetValue = if (active) ArenaOrange else arenaColors.cardBorder,
+                                animationSpec = tween(durationMillis = 280),
+                                label = "heroDotCol_$idx",
+                            )
                             Box(
                                 modifier = Modifier
                                     .height(5.dp)
-                                    .width(if (active) 24.dp else 7.dp)
+                                    .width(dotWidth)
                                     .clip(CircleShape)
-                                    .background(if (active) ArenaOrange else arenaColors.cardBorder),
+                                    .background(dotColor),
                             )
                         }
                     }

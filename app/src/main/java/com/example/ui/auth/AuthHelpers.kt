@@ -290,7 +290,7 @@ fun GoogleSignInButton(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { lazy(LazyThreadSafetyMode.NONE) { CredentialManager.create(context) } }
     var isLoading by remember { mutableStateOf(false) }
     val arenaColors = LocalArenaColors.current
 
@@ -301,7 +301,7 @@ fun GoogleSignInButton(
                 isLoading = true
                 onGoogleSignInClicked(
                     context = context,
-                    credentialManager = credentialManager,
+                    credentialManager = credentialManager.value,
                     onAuthSuccess = {
                         isLoading = false
                         onAuthSuccess()

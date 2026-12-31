@@ -61,13 +61,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.credentials.CredentialManager
+import coil.imageLoader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ArenaCatalog
 import com.example.data.ArenaNotificationHelper
+import com.example.data.ArenaNotificationScheduler
 import com.example.data.ArenaRepository
 import com.example.data.DeviceIdentity
 import com.example.data.ThemePreferences
@@ -145,33 +148,27 @@ class MainActivity : ComponentActivity() {
             var initAttempt by remember { mutableStateOf(0) }
             var appliedDarkBarStyle by remember { mutableStateOf(true) }
 
-            // Defer dynamic system-bar relayout until after initial SurfaceSyncGroup completes
+            // Update only light/dark system bar icon appearance on theme change without re-running
+            // enableEdgeToEdge() (which forces a WMS SurfaceSyncGroup relayout mid-transition).
             LaunchedEffect(isDarkTheme, splashTimerDone) {
                 if (!splashTimerDone) return@LaunchedEffect
                 if (appliedDarkBarStyle != isDarkTheme) {
                     appliedDarkBarStyle = isDarkTheme
-                    enableEdgeToEdge(
-                        statusBarStyle = if (isDarkTheme) {
-                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                        },
-                        navigationBarStyle = if (isDarkTheme) {
-                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                        },
-                    )
+                    val controller = WindowCompat.getInsetsController(window, window.decorView)
+                    controller.isAppearanceLightStatusBars = !isDarkTheme
+                    controller.isAppearanceLightNavigationBars = !isDarkTheme
                 }
             }
 
-            // Wait for first frames to draw & commit before running heavy Firebase/IO initialization
+            // Wait for first frames to commit before running Firebase/IO/Coil initialization
             // so WindowManager SurfaceSyncGroup finishes promptly on cold start.
             LaunchedEffect(initAttempt) {
                 firebaseConfigMissing = false
                 withFrameNanos { }
                 withFrameNanos { }
                 launch(Dispatchers.IO) {
+                    // Warm Coil ImageLoader off the main thread before Auth/Home compose AsyncImages
+                    runCatching { applicationContext.imageLoader }
                     val decodedLogo = runCatching {
                         val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
                         BitmapFactory.decodeResource(
@@ -217,6 +214,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 delay(420L)
+                withFrameNanos { }
                 splashTimerDone = true
             }
 
@@ -331,6 +329,7 @@ private fun AuthenticatedBattleArena(
     val recentWinsState by viewModel.recentWinsState.collectAsStateWithLifecycle()
     val adminRequestsState by viewModel.adminRequestsState.collectAsStateWithLifecycle()
     val adminTournamentsState by viewModel.adminTournamentsState.collectAsStateWithLifecycle()
+    val adminMatchProofsState by viewModel.adminMatchProofsState.collectAsStateWithLifecycle()
     val deviceBannedMessage by viewModel.deviceBannedMessage.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
@@ -343,6 +342,7 @@ private fun AuthenticatedBattleArena(
     val notifications = (notificationsState as? UiState.Success)?.data.orEmpty()
     val recentWins = (recentWinsState as? UiState.Success)?.data.orEmpty()
     val adminRequests = (adminRequestsState as? UiState.Success)?.data.orEmpty()
+    val adminMatchProofs = (adminMatchProofsState as? UiState.Success)?.data.orEmpty()
 
     val pendingRequestsCount = remember(adminRequests) {
         adminRequests.count {
@@ -362,38 +362,63 @@ private fun AuthenticatedBattleArena(
         }
     }
 
+    val notifPrefs = remember(context) { ThemePreferences(context.applicationContext) }
+
     LaunchedEffect(deviceBannedMessage) {
         val banMsg = deviceBannedMessage
         if (!banMsg.isNullOrBlank()) {
+            ArenaNotificationScheduler.cancelAllScheduled(context)
             android.widget.Toast.makeText(context, banMsg, android.widget.Toast.LENGTH_LONG).show()
             performSignOut(credentialManager.value, scope)
         }
     }
 
-    // Fire local Android notifications reliably when new Arena alerts arrive (never drops first alert on empty inbox)
-    var notifInitialized by remember { mutableStateOf(false) }
-    val seenNotifIds = remember { mutableSetOf<String>() }
-    LaunchedEffect(notificationsState, profile?.notificationsEnabled) {
-        val state = notificationsState
-        if (state is UiState.Success) {
-            val list = state.data
-            if (!notifInitialized) {
-                list.forEach { seenNotifIds.add(it.id) }
-                notifInitialized = true
+    // Keep persistent background WorkManager + pre-match AlarmManager checks synced when alerts are enabled
+    LaunchedEffect(profile?.notificationsEnabled, profile?.banned) {
+        val enabled = profile?.notificationsEnabled == true && profile.banned != true
+        delay(300L)
+        withContext(Dispatchers.IO) {
+            notifPrefs.setNotificationsEnabledLocal(enabled)
+            if (enabled) {
+                ArenaNotificationScheduler.ensurePeriodicSync(context)
             } else {
-                val newItems = list.filter { it.id.isNotBlank() && it.id !in seenNotifIds }
-                list.forEach { seenNotifIds.add(it.id) }
-                if (newItems.isNotEmpty() && profile?.notificationsEnabled == true) {
-                    withContext(Dispatchers.IO) {
-                        newItems.take(3).forEach { item ->
-                            ArenaNotificationHelper.showNotification(
-                                context = context,
-                                notifId = item.id,
-                                title = item.title,
-                                message = item.message,
-                                type = item.type,
-                            )
-                        }
+                ArenaNotificationScheduler.cancelAllScheduled(context)
+            }
+        }
+    }
+
+    LaunchedEffect(registrations, profile?.notificationsEnabled, profile?.banned) {
+        if (profile?.notificationsEnabled == true && profile.banned != true) {
+            delay(350L)
+            withContext(Dispatchers.IO) {
+                ArenaNotificationScheduler.schedulePreMatchChecks(context, registrations)
+            }
+        }
+    }
+
+    // Fire local Android notifications reliably across foreground & background via shared DataStore deduplication
+    LaunchedEffect(notificationsState, profile?.notificationsEnabled, profile?.userId) {
+        val state = notificationsState
+        val activeProfile = profile
+        if (state is UiState.Success && activeProfile != null) {
+            val alertsAllowed = activeProfile.notificationsEnabled && !activeProfile.banned
+            val unseen = withContext(Dispatchers.IO) {
+                notifPrefs.filterAndMarkUnseenNotifications(
+                    userId = activeProfile.userId,
+                    items = state.data,
+                    canNotify = alertsAllowed,
+                )
+            }
+            if (unseen.isNotEmpty() && alertsAllowed) {
+                withContext(Dispatchers.IO) {
+                    unseen.take(5).forEach { item ->
+                        ArenaNotificationHelper.showNotification(
+                            context = context,
+                            notifId = item.id,
+                            title = item.title,
+                            message = item.message,
+                            type = item.type,
+                        )
                     }
                 }
             }
@@ -425,6 +450,12 @@ private fun AuthenticatedBattleArena(
     ) { granted ->
         onMarkNotifPromptShown()
         viewModel.setNotificationsEnabled(granted)
+        if (granted) {
+            ArenaNotificationScheduler.ensurePeriodicSync(context)
+            ArenaNotificationScheduler.triggerImmediateSync(context)
+        } else {
+            ArenaNotificationScheduler.cancelAllScheduled(context)
+        }
     }
 
     val goHome: () -> Unit = { currentScreen = AppScreen.Main(BottomNavTab.HOME) }
@@ -602,7 +633,10 @@ private fun AuthenticatedBattleArena(
                                         onUpdateProfile = { name, tag, ffUid, done ->
                                             viewModel.updateProfile(name, tag, ffUid, done)
                                         },
-                                        onLogout = { performSignOut(credentialManager.value, scope) },
+                                        onLogout = {
+                                            ArenaNotificationScheduler.cancelAllScheduled(context)
+                                            performSignOut(credentialManager.value, scope)
+                                        },
                                     )
                                 }
                             }
@@ -668,11 +702,14 @@ private fun AuthenticatedBattleArena(
                             viewModel.selectMatchForDetail(screen.matchId)
                         }
                         val selectedMatchParticipantsState by viewModel.selectedMatchParticipantsState.collectAsStateWithLifecycle()
+                        val selectedMatchProofsState by viewModel.selectedMatchProofsState.collectAsStateWithLifecycle()
                         val selectedParticipants = (selectedMatchParticipantsState as? UiState.Success)?.data.orEmpty()
-                        val match = tournaments.firstOrNull { it.id == screen.matchId }
+                        val selectedProofs = (selectedMatchProofsState as? UiState.Success)?.data.orEmpty()
+                        val match = tournaments.firstOrNull { it.id == screen.matchId || it.matchCode == screen.matchId }
                         MatchDetailScreen(
                             tournament = match,
                             participants = selectedParticipants,
+                            matchProofs = selectedProofs,
                             registrations = registrations,
                             profile = profile,
                             matchGuideVideoUrl = paymentConfig.matchGuideVideoUrl,
@@ -686,6 +723,9 @@ private fun AuthenticatedBattleArena(
                             onWalletClick = { currentScreen = AppScreen.Wallet(0) },
                             onCopyToast = { viewModel.emitMessage(it) },
                             onOpenVideoUrl = openExternalVideoUrl,
+                            onSubmitProof = { mId, mTitle, uId, gTag, sNum, b64, note, done ->
+                                viewModel.submitMatchProof(mId, mTitle, uId, gTag, sNum, b64, note, done)
+                            },
                             onJoinMatch = { t, slotCount, playerNames, ffUid, done ->
                                 if (profile != null) {
                                     viewModel.joinTournament(profile, t, slotCount, playerNames, ffUid, done)
@@ -819,6 +859,7 @@ private fun AuthenticatedBattleArena(
                             val adminSyncError = listOfNotNull(
                                 (adminRequestsState as? UiState.Error)?.message,
                                 (adminTournamentsState as? UiState.Error)?.message,
+                                (adminMatchProofsState as? UiState.Error)?.message,
                                 (adminUsersState as? UiState.Error)?.message,
                                 (adminSupportState as? UiState.Error)?.message,
                             ).firstOrNull()
@@ -832,6 +873,7 @@ private fun AuthenticatedBattleArena(
                                 paymentConfig = paymentConfig,
                                 modePresets = modePresets,
                                 adminMatchParticipants = adminMatchParticipants,
+                                matchProofs = adminMatchProofs,
                                 isPrimaryAdmin = viewModel.isPrimaryAdmin,
                                 moderators = moderators,
                                 isBusy = isBusy,
@@ -843,6 +885,18 @@ private fun AuthenticatedBattleArena(
                                     viewModel.adminApproveRequest(req, confirmedAmt, done)
                                 },
                                 onRejectRequest = { req, reason -> viewModel.adminRejectRequest(req, reason) },
+                                onReviewMatchProof = { matchId, proofId, newStatus, done ->
+                                    viewModel.adminReviewMatchProof(matchId, proofId, newStatus, done)
+                                },
+                                onDeleteMatchProof = { matchId, proofId, done ->
+                                    viewModel.adminDeleteMatchProof(matchId, proofId, done)
+                                },
+                                onPurgeExpiredProofs = { silent, onDone ->
+                                    viewModel.adminPurgeExpiredMatchProofs(silent, onDone)
+                                },
+                                onClearAllProofs = { done ->
+                                    viewModel.adminDeleteAllMatchProofs(done)
+                                },
                                 onAddIncomingPayment = { trxId, provider, amt, done ->
                                     viewModel.adminAddIncomingPayment(trxId, provider, amt, done)
                                 },
@@ -884,17 +938,14 @@ private fun AuthenticatedBattleArena(
                                 onRefundPlayer = { t, p, done ->
                                     viewModel.adminRefundPlayer(t, p, done)
                                 },
-                                onPaySingleParticipant = { t, p, kills, killBonusOverride, rankPos, rankPrize, done ->
-                                    viewModel.adminPaySingleParticipant(t, p, kills, killBonusOverride, rankPos, rankPrize, done)
+                                onPaySingleParticipant = { t, p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, done ->
+                                    viewModel.adminPaySingleParticipant(t, p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, done)
                                 },
                                 onMarkMatchCompleted = { t, participants, done ->
                                     viewModel.adminMarkMatchCompleted(t, participants, done)
                                 },
                                 onSettleMatchResults = { t, settlements, done ->
                                     viewModel.adminSettleMatchResults(t, settlements, done)
-                                },
-                                onAwardWinner = { t, winner, amount, done ->
-                                    viewModel.adminAwardWinner(t, winner, amount, done)
                                 },
                                 onSavePaymentConfig = { bNum, bOn, bType, nNum, nOn, nType, rNum, rOn, rType, ann, autoOn, autoLimit, wLimit, tgUrl, depVidUrl, matchVidUrl, gwMode, webhookUrl, bAuto, nAuto, rAuto ->
                                     viewModel.adminSavePaymentConfig(

@@ -16,6 +16,7 @@ import com.example.data.model.PaymentVerificationMode
 import com.example.data.model.PlayerSettlementInput
 import com.example.data.model.RecentWin
 import com.example.data.model.RegistrationStatus
+import com.example.data.model.SquadMemberResult
 import com.example.data.model.SupportMessage
 import com.example.data.model.Tournament
 import com.example.data.model.TournamentStatus
@@ -1775,7 +1776,7 @@ class ArenaRepository(
         }
     }
 
-    /** Pay a single joined player inside a match without forcibly closing the match so Admin/Moderator can pay winners one-by-one. */
+    /** Pay a single joined player/squad inside a match without forcibly closing the match so Admin/Moderator can pay winners one-by-one. */
     suspend fun adminPaySingleParticipant(
         tournament: Tournament,
         participant: MatchParticipant,
@@ -1783,18 +1784,39 @@ class ArenaRepository(
         rankPosition: Int,
         rankPrize: Long,
         killBonusOverride: Long? = null,
+        memberSettlements: List<SquadMemberResult> = emptyList(),
     ): Result<Unit> {
         val path = "tournaments/${tournament.id}/participants/${participant.userId}"
         return try {
             requireUserId()
-            val safeKills = kills.coerceIn(0L, 100L)
-            val safeRank = rankPosition.coerceIn(0, 5)
+            val sanitizedMembers = MatchResultCalculator.sanitizeMembers(memberSettlements)
+            val safeKills = if (sanitizedMembers.isNotEmpty()) {
+                sanitizedMembers.sumOf { it.kills }.coerceIn(0L, 100L)
+            } else {
+                kills.coerceIn(0L, 100L)
+            }
+            val safeRank = if (sanitizedMembers.isNotEmpty()) {
+                (sanitizedMembers.map { it.rank }.filter { it > 0 }.minOrNull() ?: rankPosition).coerceIn(0, 5)
+            } else {
+                rankPosition.coerceIn(0, 5)
+            }
             val safeRankPrize = rankPrize.coerceAtLeast(0L)
             val killBonus = (killBonusOverride ?: (safeKills * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
-            val total = killBonus + safeRankPrize
+            val total = if (sanitizedMembers.isNotEmpty()) {
+                sanitizedMembers.sumOf { it.reward }.coerceAtLeast(0L)
+            } else {
+                killBonus + safeRankPrize
+            }
 
             val tRef = db.collection("tournaments").document(tournament.id)
             val partRef = tRef.collection("participants").document(participant.userId)
+            val partSnap = partRef.get().await()
+            require(partSnap.exists()) {
+                "এই প্লেয়ার ম্যাচ #${tournament.matchCode}-এ জয়েন করেনি। শুধুমাত্র জয়েন করা প্লেয়ারকেই পুরস্কার দেওয়া যাবে।"
+            }
+            require(partSnap.getBoolean("settled") != true) {
+                "${participant.gamerTag} কে এই ম্যাচের রেজাল্ট ও পুরস্কার আগেই দেওয়া হয়েছে।"
+            }
             val uRef = userDoc(participant.userId)
             val uSnap = uRef.get().await()
             val batch = db.batch()
@@ -1815,14 +1837,13 @@ class ArenaRepository(
                 }
 
                 if (total > 0L) {
-                    val detailParts = buildList {
-                        if (safeRank > 0 && safeRankPrize > 0L) {
-                            add(if (safeRank == 1) "Rank #1 Booyah (৳$safeRankPrize)" else "Rank #$safeRank (৳$safeRankPrize)")
-                        }
-                        if (safeKills > 0L || killBonus > 0L) {
-                            add("${safeKills} Kill${if (safeKills != 1L) "s" else ""} (৳$killBonus)")
-                        }
-                    }.joinToString(" + ").ifBlank { "Match Reward" }
+                    val detailParts = MatchResultCalculator.formatDetailSummary(
+                        kills = safeKills,
+                        killBonus = killBonus,
+                        rankPosition = safeRank,
+                        rankPrize = safeRankPrize,
+                        members = sanitizedMembers,
+                    )
 
                     batch.set(
                         db.collection("walletRequests").document(),
@@ -1884,19 +1905,18 @@ class ArenaRepository(
                 }
             }
 
-            if (partRef.get().await().exists()) {
-                val nextPaidRank = if (safeRank > 0) safeRank else participant.paidRank
-                batch.update(
-                    partRef,
-                    mapOf(
-                        "settled" to true,
-                        "paidAmount" to FieldValue.increment(total),
-                        "paidKills" to (participant.paidKills + safeKills).coerceAtMost(100L),
-                        "paidRank" to nextPaidRank,
-                        "updatedAt" to FieldValue.serverTimestamp(),
-                    )
-                )
+            val nextPaidRank = if (safeRank > 0) safeRank else participant.paidRank
+            val partUpdates = mutableMapOf<String, Any>(
+                "settled" to true,
+                "paidAmount" to FieldValue.increment(total),
+                "paidKills" to (participant.paidKills + safeKills).coerceAtMost(100L),
+                "paidRank" to nextPaidRank,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            if (sanitizedMembers.isNotEmpty()) {
+                partUpdates["memberResults"] = MatchResultCalculator.toFirestoreMaps(sanitizedMembers)
             }
+            batch.update(partRef, partUpdates)
 
             if (safeRank == 1 || (tournament.winnerTag.isBlank() && total > 0L)) {
                 batch.update(
@@ -1995,9 +2015,23 @@ class ArenaRepository(
         return try {
             requireUserId()
             val payouts = settlements.map { input ->
-                val killBonus = (input.killBonusOverride ?: (input.kills.coerceAtLeast(0L) * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
-                val total = killBonus + input.rankPrize.coerceAtLeast(0L)
-                Triple(input, killBonus, total)
+                val sanitizedMembers = MatchResultCalculator.sanitizeMembers(input.memberSettlements)
+                val effectiveKills = if (sanitizedMembers.isNotEmpty()) {
+                    sanitizedMembers.sumOf { it.kills }.coerceIn(0L, 100L)
+                } else {
+                    input.kills.coerceIn(0L, 100L)
+                }
+                val killBonus = (input.killBonusOverride ?: (effectiveKills * tournament.perKill.coerceAtLeast(0L))).coerceAtLeast(0L)
+                val total = if (sanitizedMembers.isNotEmpty()) {
+                    sanitizedMembers.sumOf { it.reward }.coerceAtLeast(0L)
+                } else {
+                    killBonus + input.rankPrize.coerceAtLeast(0L)
+                }
+                Triple(
+                    input.copy(kills = effectiveKills, memberSettlements = sanitizedMembers),
+                    killBonus,
+                    total,
+                )
             }
             require(payouts.isNotEmpty()) {
                 "কমপক্ষে একজন প্লেয়ারের ফলাফল সেভ করুন।"
@@ -2005,8 +2039,23 @@ class ArenaRepository(
 
             val tRef = db.collection("tournaments").document(tournament.id)
             val existingParts = tRef.collection("participants").get().await().documents.associateBy { it.id }
+            val joinedUserIds = existingParts.keys
+            val invalidNonJoined = payouts.filter { (input, _, _) ->
+                input.userId.isBlank() || input.userId !in joinedUserIds
+            }
+            require(invalidNonJoined.isEmpty()) {
+                "ম্যাচে জয়েন করেনি এমন প্লেয়ারকে পুরস্কার বা রেজাল্ট দেওয়া যাবে না।"
+            }
+            val alreadySettledUserIds = existingParts
+                .filterValues { it.getBoolean("settled") == true }
+                .keys
+            val eligibleIds = MatchResultCalculator.filterEligibleJoinedParticipants(
+                settlements = payouts.map { it.first },
+                joinedUserIds = joinedUserIds,
+                alreadySettledUserIds = alreadySettledUserIds,
+            ).map { it.userId }.toSet()
             val eligiblePayouts = payouts.filter { (input, _, _) ->
-                existingParts[input.userId]?.getBoolean("settled") != true
+                input.userId in eligibleIds
             }
             val ops = mutableListOf<(WriteBatch) -> Unit>()
             for ((input, killBonus, total) in eligiblePayouts) {
@@ -2028,14 +2077,13 @@ class ArenaRepository(
                     }
 
                     if (total > 0L) {
-                        val detailParts = buildList {
-                            if (input.rankPosition > 0 && input.rankPrize > 0L) {
-                                add(if (input.rankPosition == 1) "Rank #1 Booyah (৳${input.rankPrize})" else "Rank #${input.rankPosition} (৳${input.rankPrize})")
-                            }
-                            if (input.kills > 0L || killBonus > 0L) {
-                                add("${input.kills} Kill${if (input.kills != 1L) "s" else ""} (৳$killBonus)")
-                            }
-                        }.joinToString(" + ").ifBlank { "Match Reward" }
+                        val detailParts = MatchResultCalculator.formatDetailSummary(
+                            kills = input.kills,
+                            killBonus = killBonus,
+                            rankPosition = input.rankPosition,
+                            rankPrize = input.rankPrize,
+                            members = input.memberSettlements,
+                        )
 
                         ops += { b ->
                             b.set(
@@ -2106,18 +2154,17 @@ class ArenaRepository(
                 }
                 if (existingParts.containsKey(input.userId)) {
                     val partRef = tRef.collection("participants").document(input.userId)
-                    ops += { b ->
-                        b.update(
-                            partRef,
-                            mapOf(
-                                "settled" to true,
-                                "paidAmount" to FieldValue.increment(total),
-                                "paidKills" to input.kills.coerceIn(0L, 100L),
-                                "paidRank" to input.rankPosition.coerceIn(0, 5),
-                                "updatedAt" to FieldValue.serverTimestamp(),
-                            )
-                        )
+                    val partUpdates = mutableMapOf<String, Any>(
+                        "settled" to true,
+                        "paidAmount" to FieldValue.increment(total),
+                        "paidKills" to input.kills.coerceIn(0L, 100L),
+                        "paidRank" to input.rankPosition.coerceIn(0, 5),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                    if (input.memberSettlements.isNotEmpty()) {
+                        partUpdates["memberResults"] = MatchResultCalculator.toFirestoreMaps(input.memberSettlements)
                     }
+                    ops += { b -> b.update(partRef, partUpdates) }
                 }
                 val regRef = uRef.collection("registrations").document("reg_${tournament.id}")
                 if (regRef.get().await().exists()) {
@@ -2292,5 +2339,387 @@ class ArenaRepository(
             handleFirestoreError(e, OperationType.CREATE, path)
             Result.failure(e)
         }
+    }
+
+    companion object {
+        const val MATCH_PROOF_TTL_MS = 24L * 60L * 60L * 1000L
+        const val ADMIN_PROOF_STREAM_LIMIT = 120L
+    }
+
+    fun observeMatchProofs(userId: String, matchId: String): Flow<List<com.example.data.model.MatchProof>> = flow {
+        val path = "tournaments/$matchId/matchProofs"
+        emitAll(
+            db.collection("tournaments")
+                .document(matchId)
+                .collection("matchProofs")
+                .whereEqualTo("userId", userId)
+                .snapshots()
+                .map { snap ->
+                    val cutoff = System.currentTimeMillis() - MATCH_PROOF_TTL_MS
+                    snap.documents.mapNotNull { doc ->
+                        runCatching {
+                            doc.toObject(com.example.data.model.MatchProof::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        }.getOrNull()
+                    }.filter { proof ->
+                        val ts = proof.createdAt?.toDate()?.time ?: 0L
+                        ts == 0L || ts >= cutoff
+                    }.sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
+                }
+                .flowOn(Dispatchers.Default)
+                .catch { error ->
+                    logStreamErrorIfActive(error, userId, OperationType.LIST, path)
+                    throw error
+                }
+        )
+    }
+
+    fun observeAllMatchProofsForAdmin(adminUid: String): Flow<List<com.example.data.model.MatchProof>> = flow {
+        val path = "tournaments/*/matchProofs (collectionGroup)"
+        emitAll(
+            db.collectionGroup("matchProofs")
+                .limit(ADMIN_PROOF_STREAM_LIMIT)
+                .snapshots()
+                .map { snap ->
+                    val cutoff = System.currentTimeMillis() - MATCH_PROOF_TTL_MS
+                    snap.documents.mapNotNull { doc ->
+                        val proof = runCatching {
+                            doc.toObject(com.example.data.model.MatchProof::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        }.getOrNull() ?: return@mapNotNull null
+                        val ts = proof.createdAt?.toDate()?.time ?: 0L
+                        if (ts > 0L && ts < cutoff) return@mapNotNull null
+                        val resolvedMatchId = proof.matchId.ifBlank { doc.reference.parent.parent?.id.orEmpty() }
+                        proof.copy(id = proof.id.ifBlank { doc.id }, matchId = resolvedMatchId)
+                    }.sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
+                }
+                .flowOn(Dispatchers.Default)
+                .catch { error ->
+                    logStreamErrorIfActive(error, adminUid, OperationType.LIST, path)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun adminPurgeExpiredMatchProofs(): Result<Int> {
+        val path = "tournaments/*/matchProofs (purgeExpired)"
+        return try {
+            requireUserId()
+            val cutoff = System.currentTimeMillis() - MATCH_PROOF_TTL_MS
+            val snap = db.collectionGroup("matchProofs").get().await()
+            val expiredRefs = snap.documents.mapNotNull { doc ->
+                val ts = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                if (ts > 0L && ts < cutoff) doc.reference else null
+            }
+            if (expiredRefs.isEmpty()) return Result.success(0)
+            val ops = expiredRefs.map { ref ->
+                val op: (WriteBatch) -> Unit = { batch -> batch.delete(ref) }
+                op
+            }
+            commitOpsInChunks(ops, chunkSize = 400)
+            Result.success(expiredRefs.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminDeleteAllMatchProofs(): Result<Int> {
+        val path = "tournaments/*/matchProofs (deleteAll)"
+        return try {
+            requireUserId()
+            val snap = db.collectionGroup("matchProofs").get().await()
+            val refs = snap.documents.map { it.reference }
+            if (refs.isEmpty()) return Result.success(0)
+            val ops = refs.map { ref ->
+                val op: (WriteBatch) -> Unit = { batch -> batch.delete(ref) }
+                op
+            }
+            commitOpsInChunks(ops, chunkSize = 400)
+            Result.success(refs.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminDeleteMatchProof(matchId: String, proofId: String): Result<Unit> {
+        val path = "tournaments/$matchId/matchProofs/$proofId"
+        return try {
+            requireUserId()
+            db.collection("tournaments").document(matchId).collection("matchProofs").document(proofId)
+                .delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun submitMatchProof(
+        matchId: String,
+        matchTitle: String,
+        userId: String,
+        gamerTag: String,
+        slotNumber: Long,
+        base64Image: String,
+        note: String,
+    ): Result<Unit> {
+        val path = "tournaments/$matchId/matchProofs"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Signed-in user mismatch" }
+            val cleanMatchId = matchId.trim()
+            require(cleanMatchId.isNotBlank()) { "ম্যাচ আইডি পাওয়া যায়নি।" }
+            require(base64Image.isNotBlank() && base64Image.startsWith("data:image/")) {
+                "প্রথমে গ্যালারি বা ফাইল থেকে ম্যাচের স্ক্রিনশট নির্বাচন করুন।"
+            }
+            require(base64Image.length <= 750_000) {
+                "স্ক্রিনশটটি অনেক বড়। অনুগ্রহ করে ছোট বা পরিষ্কার স্ক্রিনশট দিন।"
+            }
+            val proofRef = db.collection("tournaments").document(cleanMatchId).collection("matchProofs").document()
+            val payload = mapOf(
+                "matchId" to cleanMatchId,
+                "matchTitle" to matchTitle.trim().take(120),
+                "userId" to uid,
+                "gamerTag" to gamerTag.trim().take(40).ifBlank { "PLAYER" },
+                "slotNumber" to slotNumber.coerceAtLeast(1L),
+                "proofImageBase64" to base64Image,
+                "note" to note.trim().take(160),
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp(),
+            )
+            proofRef.set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminReviewMatchProof(
+        matchId: String,
+        proofId: String,
+        newStatus: String,
+    ): Result<Unit> {
+        val path = "tournaments/$matchId/matchProofs/$proofId"
+        return try {
+            requireUserId()
+            val cleanStatus = newStatus.trim().uppercase()
+            require(cleanStatus in setOf("PENDING", "APPROVED", "REJECTED")) {
+                "অবৈধ স্ট্যাটাস।"
+            }
+            val pRef = db.collection("tournaments").document(matchId).collection("matchProofs").document(proofId)
+            pRef.update(
+                mapOf(
+                    "status" to cleanStatus,
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+}
+
+object MatchResultCalculator {
+    fun sanitizeMembers(members: List<SquadMemberResult>): List<SquadMemberResult> =
+        members.mapNotNull { member ->
+            val cleanName = member.name.trim().take(36)
+            if (cleanName.isBlank()) {
+                null
+            } else {
+                SquadMemberResult(
+                    name = cleanName,
+                    kills = member.kills.coerceIn(0L, 100L),
+                    rank = member.rank.coerceIn(0, 5),
+                    reward = member.reward.coerceIn(0L, 1_000_000L),
+                )
+            }
+        }.take(4)
+
+    fun toFirestoreMaps(members: List<SquadMemberResult>): List<Map<String, Any>> =
+        sanitizeMembers(members).map { m ->
+            mapOf(
+                "name" to m.name,
+                "kills" to m.kills,
+                "rank" to m.rank,
+                "reward" to m.reward,
+            )
+        }
+
+    fun formatDetailSummary(
+        kills: Long,
+        killBonus: Long,
+        rankPosition: Int,
+        rankPrize: Long,
+        members: List<SquadMemberResult>,
+    ): String {
+        if (members.size > 1) {
+            val parts = members.map { m ->
+                val tag = buildString {
+                    append(m.name)
+                    if (m.kills > 0L) append(" ${m.kills}K")
+                    if (m.rank > 0) append(" #${m.rank}")
+                    append(": ৳${m.reward}")
+                }
+                tag
+            }
+            return parts.joinToString(", ").take(140)
+        }
+        return buildList {
+            if (rankPosition > 0 && rankPrize > 0L) {
+                add(if (rankPosition == 1) "Rank #1 Booyah (৳$rankPrize)" else "Rank #$rankPosition (৳$rankPrize)")
+            }
+            if (kills > 0L || killBonus > 0L) {
+                add("${kills} Kill${if (kills != 1L) "s" else ""} (৳$killBonus)")
+            }
+        }.joinToString(" + ").ifBlank { "Match Reward" }
+    }
+
+    /**
+     * Computes itemized Duo/Squad teammate rewards where a single team rank prize
+     * is shared across teammates ONCE (never multiplied by team size), while each
+     * teammate keeps their individual kill bonus (or optional admin override).
+     */
+    fun calculateTeamMemberResults(
+        memberNames: List<String>,
+        memberKills: List<Long>,
+        memberRanks: List<Int>,
+        perKill: Long,
+        rankPrizeLookup: (Int) -> Long,
+        rewardOverrides: List<Long?> = emptyList(),
+        fallbackRank: Int = 0,
+    ): List<SquadMemberResult> {
+        if (memberNames.isEmpty()) return emptyList()
+        val count = memberNames.size.coerceAtMost(4)
+        val safePerKill = perKill.coerceAtLeast(0L)
+        val sharedRank = memberRanks.take(count).filter { it > 0 }.minOrNull()
+            ?: fallbackRank.coerceAtLeast(0)
+        val totalTeamRankPrize = if (sharedRank > 0) rankPrizeLookup(sharedRank).coerceAtLeast(0L) else 0L
+        val baseRankShare = totalTeamRankPrize / count
+        val remainder = (totalTeamRankPrize % count).toInt()
+
+        return (0 until count).map { idx ->
+            val kills = memberKills.getOrElse(idx) { 0L }.coerceIn(0L, 100L)
+            val rankShare = baseRankShare + if (idx < remainder) 1L else 0L
+            val autoReward = (kills * safePerKill) + rankShare
+            val finalReward = rewardOverrides.getOrNull(idx)?.coerceAtLeast(0L) ?: autoReward
+            val displayRank = if (sharedRank > 0) sharedRank else memberRanks.getOrElse(idx) { 0 }.coerceIn(0, 5)
+            SquadMemberResult(
+                name = memberNames[idx].trim().take(36),
+                kills = kills,
+                rank = displayRank.coerceIn(0, 5),
+                reward = finalReward.coerceAtLeast(0L),
+            )
+        }
+    }
+
+    fun filterJoinedRoster(participants: List<MatchParticipant>): List<MatchParticipant> =
+        participants
+            .filter { it.userId.isNotBlank() }
+            .distinctBy { it.userId }
+
+    fun filterEligibleJoinedParticipants(
+        settlements: List<PlayerSettlementInput>,
+        joinedUserIds: Set<String>,
+        alreadySettledUserIds: Set<String> = emptySet(),
+    ): List<PlayerSettlementInput> =
+        settlements
+            .filter { input ->
+                input.userId.isNotBlank() &&
+                    input.userId in joinedUserIds &&
+                    input.userId !in alreadySettledUserIds
+            }
+            .distinctBy { it.userId }
+
+    /**
+     * Sorts ALL participants for public scoreboard display once results are published:
+     * Ranked winners (1..5) first, then highest earnings, then highest kills, then slot order.
+     * Ensures 0-kill / ৳0 players always remain visible after winners!
+     */
+    fun sortParticipantsForScoreboard(participants: List<MatchParticipant>): List<MatchParticipant> =
+        participants.sortedWith(
+            compareBy<MatchParticipant>(
+                { if (it.paidRank in 1..5) it.paidRank else Int.MAX_VALUE },
+                { -it.paidAmount },
+                { -it.paidKills },
+                { it.slotNumber },
+            )
+        )
+
+    data class MatchResultRow(
+        val key: String,
+        val userId: String,
+        val displayName: String,
+        val rank: Int,
+        val kills: Long,
+        val reward: Long,
+        val slotNumber: Long,
+        val isTeamMember: Boolean = false,
+    )
+
+    /**
+     * Expands joined participants (including Duo/Squad teammates) into sorted individual
+     * leaderboard rows so every joined player's result (ranked, kill-only, and 0-kill) is shown.
+     */
+    fun buildLeaderboardRows(participants: List<MatchParticipant>): List<MatchResultRow> {
+        val roster = filterJoinedRoster(participants)
+        val rows = buildList {
+            roster.forEach { p ->
+                val cleanMembers = sanitizeMembers(p.memberResults)
+                if (cleanMembers.isNotEmpty()) {
+                    cleanMembers.forEachIndexed { idx, member ->
+                        val effectiveRank = if (member.rank > 0) member.rank else p.paidRank
+                        add(
+                            MatchResultRow(
+                                key = "${p.userId}_m_$idx",
+                                userId = p.userId,
+                                displayName = member.name,
+                                rank = effectiveRank.coerceIn(0, 5),
+                                kills = member.kills.coerceAtLeast(0L),
+                                reward = member.reward.coerceAtLeast(0L),
+                                slotNumber = p.slotNumber,
+                                isTeamMember = cleanMembers.size > 1,
+                            )
+                        )
+                    }
+                } else {
+                    val display = p.gamerTag.ifBlank {
+                        p.teamNames.firstOrNull().orEmpty().ifBlank { "PLAYER" }
+                    }
+                    add(
+                        MatchResultRow(
+                            key = "${p.userId}_solo",
+                            userId = p.userId,
+                            displayName = display,
+                            rank = p.paidRank.coerceIn(0, 5),
+                            kills = p.paidKills.coerceAtLeast(0L),
+                            reward = p.paidAmount.coerceAtLeast(0L),
+                            slotNumber = p.slotNumber,
+                            isTeamMember = false,
+                        )
+                    )
+                }
+            }
+        }
+        return rows.sortedWith(
+            compareBy<MatchResultRow>(
+                { if (it.rank in 1..5) it.rank else Int.MAX_VALUE },
+                { -it.reward },
+                { -it.kills },
+                { it.slotNumber },
+                { it.displayName.lowercase() },
+            )
+        )
     }
 }

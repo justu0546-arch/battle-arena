@@ -1,10 +1,18 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +47,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Layers
@@ -47,7 +56,9 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +68,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +78,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,8 +87,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.ArenaCatalog
+import com.example.data.MatchResultCalculator
 import com.example.data.model.MatchParticipant
 import com.example.data.model.MatchRegistration
 import com.example.data.model.Tournament
@@ -93,23 +111,35 @@ import com.example.data.model.UserProfile
 import com.example.ui.components.FuturisticMatchTimerBoard
 import com.example.ui.components.LiveMatchCountdownPill
 import com.example.ui.components.LivePulseDot
+import com.example.ui.components.MatchWinnersLeaderboardCard
+import com.example.ui.components.ProofUploadReminderBanner
+import com.example.ui.components.SlotKickWarningBanner
 import com.example.ui.components.arenaCyberBackdrop
+import com.example.ui.components.rememberArenaClockMillis
+import com.example.ui.theme.ArenaCyan
+import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
 import com.example.ui.theme.ChakraPetchFamily
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.LocalArenaColors
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MatchDetailScreen(
     tournament: Tournament?,
     participants: List<MatchParticipant>,
+    matchProofs: List<com.example.data.model.MatchProof> = emptyList(),
     registrations: List<MatchRegistration>,
     profile: UserProfile?,
     isBusy: Boolean,
     isAdmin: Boolean,
     matchGuideVideoUrl: String = "",
     onOpenVideoUrl: (String) -> Unit = {},
+    onSubmitProof: (String, String, String, String, Long, String, String, () -> Unit) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onBack: () -> Unit,
     onWalletClick: () -> Unit,
     onCopyToast: (String) -> Unit,
@@ -117,6 +147,8 @@ fun MatchDetailScreen(
 ) {
     val arenaColors = LocalArenaColors.current
     val clipboard = LocalClipboardManager.current
+
+    var showProofDialog by remember { mutableStateOf(false) }
 
     if (tournament == null) {
         Column(
@@ -148,9 +180,23 @@ fun MatchDetailScreen(
     }
     val alreadyJoined = myRegistration != null
     val hasRoomAccess = alreadyJoined
+    val isCompleted = tournament.parsedStatus == TournamentStatus.COMPLETED
+    val hasRosterOrResultAccess = hasRoomAccess || isCompleted
     val isEf = ArenaCatalog.isEFootballMode(tournament.modeId)
+    val isBrMode = ArenaCatalog.isBrMode(tournament.modeId)
     val displayJoinedCount = maxOf(tournament.joinedCount, participants.size.toLong()).coerceAtMost(tournament.maxSlots)
     val remainingSpots = (tournament.maxSlots - displayJoinedCount).coerceAtLeast(0L)
+    val sortedParticipants = remember(participants, isCompleted) {
+        if (isCompleted) MatchResultCalculator.sortParticipantsForScoreboard(participants)
+        else participants.sortedBy { it.slotNumber }
+    }
+    val leaderboardRows = remember(participants, isCompleted) {
+        if (isCompleted) MatchResultCalculator.buildLeaderboardRows(participants)
+        else emptyList()
+    }
+    val nowMillis = rememberArenaClockMillis(
+        enabled = tournament.parsedStatus == TournamentStatus.OPEN && tournament.startAtMillis > 0L,
+    )
     val rules = remember(tournament.id, tournament.modeId, tournament.maxSlots) { ArenaCatalog.rulesForTournament(tournament) }
     val formattedSchedule = remember(tournament.startAtMillis, tournament.scheduleLabel) {
         ArenaCatalog.formatMatchDateTime(tournament.startAtMillis, tournament.scheduleLabel)
@@ -195,7 +241,7 @@ fun MatchDetailScreen(
                     }
                 }
                 Text(
-                    text = "MATCH DETAILS",
+                    text = if (isCompleted) "MATCH RESULTS" else "MATCH DETAILS",
                     style = MaterialTheme.typography.titleLarge,
                     color = primaryInk,
                     textAlign = TextAlign.Center,
@@ -246,79 +292,83 @@ fun MatchDetailScreen(
                             )
                         }
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        if (!isCompleted) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                DetailTagChip(
+                                    Icons.Rounded.LocationOn,
+                                    tournament.mapName,
+                                    if (isDark) Color(0xFF0A2E20) else Color(0xFFD1FAE5),
+                                    if (isDark) Color(0xFF22C55E) else Color(0xFF047857),
+                                    if (isDark) Color(0xFF166534) else Color(0xFF10B981),
+                                )
+                                DetailTagChip(
+                                    Icons.Rounded.Layers,
+                                    tournament.matchType,
+                                    if (isDark) Color(0xFF152042) else Color(0xFFDBEAFE),
+                                    if (isDark) Color(0xFF818CF8) else Color(0xFF1D4ED8),
+                                    if (isDark) Color(0xFF3730A3) else Color(0xFF60A5FA),
+                                )
+                                DetailTagChip(
+                                    Icons.Rounded.Android,
+                                    tournament.platform,
+                                    if (isDark) Color(0xFF1E2433) else Color(0xFFF1F5F9),
+                                    if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                    if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1),
+                                )
+                                DetailTagChip(
+                                    Icons.Rounded.SportsEsports,
+                                    if (isEf) "E FOOTBALL" else "FREE FIRE MATCHES",
+                                    if (isDark) Color(0xFF2F1810) else Color(0xFFFFEDD5),
+                                    ArenaOrange,
+                                    if (isDark) Color(0xFF9A3412) else Color(0xFFFDBA74),
+                                )
+                                DetailTagChip(
+                                    Icons.Rounded.EmojiEvents,
+                                    if (tournament.entryFee == 0L) "ফ্রি ম্যাচ" else "পেইড ম্যাচ",
+                                    if (isDark) Color(0xFF261439) else Color(0xFFF3E8FF),
+                                    if (isDark) Color(0xFFC084FC) else Color(0xFF7E22CE),
+                                    if (isDark) Color(0xFF6B21A8) else Color(0xFFC084FC),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Segmented Tab Switcher (only for upcoming/live matches; completed matches show pure results only)
+                if (!isCompleted) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = cardSurface,
+                            border = BorderStroke(1.dp, cardBorder),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            DetailTagChip(
-                                Icons.Rounded.LocationOn,
-                                tournament.mapName,
-                                if (isDark) Color(0xFF0A2E20) else Color(0xFFD1FAE5),
-                                if (isDark) Color(0xFF22C55E) else Color(0xFF047857),
-                                if (isDark) Color(0xFF166534) else Color(0xFF10B981),
-                            )
-                            DetailTagChip(
-                                Icons.Rounded.Layers,
-                                tournament.matchType,
-                                if (isDark) Color(0xFF152042) else Color(0xFFDBEAFE),
-                                if (isDark) Color(0xFF818CF8) else Color(0xFF1D4ED8),
-                                if (isDark) Color(0xFF3730A3) else Color(0xFF60A5FA),
-                            )
-                            DetailTagChip(
-                                Icons.Rounded.Android,
-                                tournament.platform,
-                                if (isDark) Color(0xFF1E2433) else Color(0xFFF1F5F9),
-                                if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
-                                if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1),
-                            )
-                            DetailTagChip(
-                                Icons.Rounded.SportsEsports,
-                                if (isEf) "E FOOTBALL" else "FREE FIRE MATCHES",
-                                if (isDark) Color(0xFF2F1810) else Color(0xFFFFEDD5),
-                                ArenaOrange,
-                                if (isDark) Color(0xFF9A3412) else Color(0xFFFDBA74),
-                            )
-                            DetailTagChip(
-                                Icons.Rounded.EmojiEvents,
-                                if (tournament.entryFee == 0L) "ফ্রি ম্যাচ" else "পেইড ম্যাচ",
-                                if (isDark) Color(0xFF261439) else Color(0xFFF3E8FF),
-                                if (isDark) Color(0xFFC084FC) else Color(0xFF7E22CE),
-                                if (isDark) Color(0xFF6B21A8) else Color(0xFFC084FC),
-                            )
+                            Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                DetailTabButton(
+                                    selected = selectedTab == 0,
+                                    icon = Icons.Rounded.SportsEsports,
+                                    label = "তথ্য ও নিয়মাবলী",
+                                    unselectedColor = secondaryInk,
+                                    onClick = { selectedTab = 0 },
+                                    modifier = Modifier.weight(1f).testTag("detail_tab_info"),
+                                )
+                                DetailTabButton(
+                                    selected = selectedTab == 1,
+                                    icon = Icons.Rounded.Groups,
+                                    label = "অংশগ্রহণকারী ($displayJoinedCount/${tournament.maxSlots})",
+                                    unselectedColor = secondaryInk,
+                                    onClick = { selectedTab = 1 },
+                                    modifier = Modifier.weight(1f).testTag("detail_tab_participants"),
+                                )
+                            }
                         }
                     }
                 }
 
-                // Segmented Tab Switcher
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = cardSurface,
-                        border = BorderStroke(1.dp, cardBorder),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            DetailTabButton(
-                                selected = selectedTab == 0,
-                                icon = Icons.Rounded.SportsEsports,
-                                label = "তথ্য ও নিয়মাবলী",
-                                unselectedColor = secondaryInk,
-                                onClick = { selectedTab = 0 },
-                                modifier = Modifier.weight(1f).testTag("detail_tab_info"),
-                            )
-                            DetailTabButton(
-                                selected = selectedTab == 1,
-                                icon = Icons.Rounded.Groups,
-                                label = "অংশগ্রহণকারী ($displayJoinedCount/${tournament.maxSlots})",
-                                unselectedColor = secondaryInk,
-                                onClick = { selectedTab = 1 },
-                                modifier = Modifier.weight(1f).testTag("detail_tab_participants"),
-                            )
-                        }
-                    }
-                }
-
-                if (selectedTab == 0) {
+                if (isCompleted || selectedTab == 0) {
                     // Prize & Entry Card + VIEW FULL PRIZE BREAKDOWN
                     item {
                         Surface(
@@ -384,19 +434,180 @@ fun MatchDetailScreen(
                         }
                     }
 
-                    // Classic Championship Countdown Board
-                    item {
-                        FuturisticMatchTimerBoard(
-                            startAtMillis = tournament.startAtMillis,
-                            status = tournament.parsedStatus,
-                            winnerTag = tournament.winnerTag,
-                            winnerPrize = tournament.winnerPrize,
-                            compact = false,
-                        )
+                    // Official Match Results Leaderboard (BR Top-3 Podium / CS Duel + ALL joined players)
+                    if (isCompleted) {
+                        if (leaderboardRows.isNotEmpty()) {
+                            item(key = "public_winners_leaderboard") {
+                                MatchWinnersLeaderboardCard(
+                                    rows = leaderboardRows,
+                                    isBrMode = isBrMode,
+                                    isEFootball = isEf,
+                                    currentUserId = profile?.userId,
+                                    isDark = isDark,
+                                )
+                            }
+                        } else {
+                            item(key = "public_results_empty") {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = cardSurface,
+                                    border = BorderStroke(1.dp, ArenaGold.copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(28.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = ArenaGold,
+                                            modifier = Modifier.size(42.dp),
+                                        )
+                                        Text(
+                                            text = "এই ম্যাচের কোনো ফলাফল পাওয়া যায়নি",
+                                            color = primaryInk,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Text(
+                                            text = "ফলাফল পাবলিশ হলে সকল প্লেয়ারের র‍্যাংক, কিল ও পুরস্কার সবার জন্য এখানে দেখা যাবে।",
+                                            color = secondaryInk,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    // Classic Luxury Room Credentials Vault (Animated Crimson Locked vs Emerald-Gold Unlocked)
-                    item {
+                    // Non-BR Match Victory/Result Screenshot Proof Submission Card
+                    if (!isBrMode && alreadyJoined) {
+                        item(key = "non_br_proof_submission") {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = cardSurface,
+                                border = BorderStroke(1.2.dp, ArenaCyan.copy(alpha = 0.55f)),
+                                modifier = Modifier.fillMaxWidth().testTag("non_br_proof_card"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(ArenaCyan.copy(alpha = 0.18f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.VerifiedUser,
+                                                contentDescription = null,
+                                                tint = ArenaCyan,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "ম্যাচ রেজাল্ট বা বিজয়ী স্ক্রিনশট প্রুফ",
+                                                color = primaryInk,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            )
+                                            Text(
+                                                text = "উইনিং দিতে দেরি হলে ম্যাচের স্ক্রিনশট আপলোড করবেন।",
+                                                color = if (isDark) Color(0xFF67E8F9) else Color(0xFF0E7490),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            )
+                                        }
+                                    }
+
+                                    if (matchProofs.isNotEmpty()) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            matchProofs.filter { it.userId == profile?.userId }.forEach { proof ->
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (isDark) Color(0xFF091426) else Color(0xFFF1F5F9),
+                                                    border = BorderStroke(1.dp, cardBorder),
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(10.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        val statusLabel = when (proof.status.uppercase()) {
+                                                            "APPROVED" -> "অনুমোদিত"
+                                                            "REJECTED" -> "বাতিল"
+                                                            else -> "যাচাই চলছে"
+                                                        }
+                                                        val statusTint = when (proof.status.uppercase()) {
+                                                            "APPROVED" -> Color(0xFF22C55E)
+                                                            "REJECTED" -> Color(0xFFEF4444)
+                                                            else -> ArenaCyan
+                                                        }
+                                                        Text(
+                                                            text = "সাবমিট করা প্রুফ: $statusLabel",
+                                                            color = statusTint,
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                            modifier = Modifier.weight(1f),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = { showProofDialog = true },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = ArenaCyan),
+                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("submit_proof_button"),
+                                    ) {
+                                        Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("বিজয় বা রেজাল্ট স্ক্রিনশট দিন", color = Color.Black, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Classic Championship Countdown Board, Room Vault, and Rules are hidden on completed results
+                    if (!isCompleted) {
+                        if (alreadyJoined && !isEf) {
+                            item(key = "top_slot_kick_warning") {
+                                SlotKickWarningBanner(
+                                    slotNumber = myRegistration?.slotNumber,
+                                    isDark = isDark,
+                                    modifier = Modifier.testTag("detail_top_slot_kick_warning"),
+                                )
+                            }
+                        }
+                        if (alreadyJoined && !isBrMode) {
+                            item(key = "top_proof_upload_reminder") {
+                                ProofUploadReminderBanner(
+                                    isDark = isDark,
+                                    modifier = Modifier.testTag("detail_top_proof_reminder"),
+                                )
+                            }
+                        }
+
+                        item {
+                            FuturisticMatchTimerBoard(
+                                startAtMillis = tournament.startAtMillis,
+                                status = tournament.parsedStatus,
+                                winnerTag = tournament.winnerTag,
+                                winnerPrize = tournament.winnerPrize,
+                                nowMillis = nowMillis,
+                                compact = false,
+                            )
+                        }
+
+                        // Classic Luxury Room Credentials Vault (Animated Crimson Locked vs Emerald-Gold Unlocked)
+                        item {
                         val vaultBg by animateColorAsState(
                             targetValue = if (hasRoomAccess) Color(0xFF071C17) else Color(0xFF1E0D15),
                             animationSpec = tween(350),
@@ -516,29 +727,13 @@ fun MatchDetailScreen(
                                             )
                                         }
                                     }
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF451A03),
-                                        border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
-                                        modifier = Modifier.fillMaxWidth().testTag("detail_slot_kick_warning"),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Warning,
-                                                contentDescription = "সতর্কতা",
-                                                tint = Color(0xFFFBBF24),
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                text = "সতর্কতা: আপনি যেই স্লটে (#${myRegistration?.slotNumber ?: 1}) জয়েন করেছেন, অবশ্যই সেই স্লটেই থাকতে হবে — নয়তো কিক মারা হবে!",
-                                                color = Color(0xFFFEF3C7),
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            )
-                                        }
+                                    if (!isEf) {
+                                        SlotKickWarningBanner(
+                                            slotNumber = myRegistration?.slotNumber,
+                                            isDark = true,
+                                            compact = true,
+                                            modifier = Modifier.testTag("detail_slot_kick_warning"),
+                                        )
                                     }
                                     if (tournament.roomId.isBlank()) {
                                         Surface(
@@ -740,6 +935,7 @@ fun MatchDetailScreen(
                             }
                         }
                     }
+                    }
                 } else {
                     // PARTICIPANTS TAB (Real joined roster only — ZERO fake players!)
                     item {
@@ -781,7 +977,7 @@ fun MatchDetailScreen(
                         }
                     }
 
-                    if (!hasRoomAccess) {
+                    if (!hasRosterOrResultAccess) {
                         item {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
@@ -829,7 +1025,7 @@ fun MatchDetailScreen(
                                 }
                             }
                         }
-                    } else if (participants.isEmpty()) {
+                    } else if (sortedParticipants.isEmpty()) {
                         item {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
@@ -843,9 +1039,13 @@ fun MatchDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Icon(Icons.Rounded.Groups, contentDescription = null, tint = secondaryInk, modifier = Modifier.size(46.dp))
-                                    Text("এখনো কোনো প্লেয়ার জয়েন করেনি", color = primaryInk, style = MaterialTheme.typography.titleMedium)
                                     Text(
-                                        text = "প্রথম প্লেয়ার হিসেবে এই ম্যাচে রেজিস্ট্রেশন করুন!",
+                                        text = if (isCompleted) "এই ম্যাচে কোনো প্লেয়ারের এন্ট্রি নেই" else "এখনো কোনো প্লেয়ার জয়েন করেনি",
+                                        color = primaryInk,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        text = if (isCompleted) "ফাইনাল প্লেয়ার রোস্টার পাওয়া যায়নি।" else "প্রথম প্লেয়ার হিসেবে এই ম্যাচে রেজিস্ট্রেশন করুন!",
                                         color = secondaryInk,
                                         style = MaterialTheme.typography.bodySmall,
                                         textAlign = TextAlign.Center,
@@ -854,70 +1054,39 @@ fun MatchDetailScreen(
                             }
                         }
                     } else {
-                        itemsIndexed(participants, key = { _, p -> p.userId }) { idx, p ->
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = cardSurface,
-                                border = BorderStroke(1.dp, if (p.userId == profile?.userId) Color(0xFF10B981) else cardBorder),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFFF5500).copy(alpha = 0.2f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text("#${p.slotNumber}", color = ArenaOrange, style = MaterialTheme.typography.labelLarge)
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = p.gamerTag,
-                                            color = primaryInk,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (p.teamNames.size > 1) {
-                                            Text(
-                                                text = "টিম: ${p.teamNames.joinToString(", ")}",
-                                                color = secondaryInk,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Text(
-                                            text = if (p.slotCount > 1) {
-                                                "স্লট #${p.slotNumber} · ${p.slotCount}টি স্লট কনফার্মড"
-                                            } else {
-                                                "স্লট #${p.slotNumber} কনফার্মড"
-                                            },
-                                            color = secondaryInk,
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    }
-                                    Icon(Icons.Rounded.Verified, contentDescription = "কনফার্মড", tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
-                                }
-                            }
+                        itemsIndexed(sortedParticipants, key = { _, p -> "tab_${p.userId}" }) { idx, p ->
+                            ScoreboardParticipantCard(
+                                participant = p,
+                                displayOrder = idx + 1,
+                                isMine = p.userId == profile?.userId,
+                                isCompleted = isCompleted,
+                                isDark = isDark,
+                                cardSurface = cardSurface,
+                                cardBorder = cardBorder,
+                                primaryInk = primaryInk,
+                                secondaryInk = secondaryInk,
+                            )
                         }
                     }
                 }
             }
 
-            // Sticky Bottom Bar with smooth Joined vs Not Joined transition
+            // Sticky Bottom Bar with smooth Joined vs Not Joined vs Results Published transition
             val bottomBarBg by animateColorAsState(
-                targetValue = if (alreadyJoined) Color(0xFF071E17) else Color(0xFF0E1525),
+                targetValue = when {
+                    isCompleted -> Color(0xFF0E1525)
+                    alreadyJoined -> Color(0xFF071E17)
+                    else -> Color(0xFF0E1525)
+                },
                 animationSpec = tween(320),
                 label = "detailBottomBg",
             )
             val bottomBarBorder by animateColorAsState(
-                targetValue = if (alreadyJoined) Color(0xFF10B981) else Color(0xFF1E293B),
+                targetValue = when {
+                    isCompleted -> Color(0xFF1E293B)
+                    alreadyJoined -> Color(0xFF10B981)
+                    else -> Color(0xFF1E293B)
+                },
                 animationSpec = tween(320),
                 label = "detailBottomBorder",
             )
@@ -928,64 +1097,91 @@ fun MatchDetailScreen(
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (tournament.parsedStatus == TournamentStatus.OPEN) {
-                            LiveMatchCountdownPill(
-                                startAtMillis = tournament.startAtMillis,
-                                status = tournament.parsedStatus,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                        }
+                if (isCompleted) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
+                            .testTag("detail_results_published_footer"),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = null,
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(19.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = when {
-                                alreadyJoined -> "আপনার স্লট #${myRegistration?.slotNumber ?: 1} নিশ্চিত হয়েছে"
-                                tournament.parsedStatus == TournamentStatus.COMPLETED -> "ম্যাচ সম্পন্ন হয়েছে"
-                                tournament.parsedStatus == TournamentStatus.PLAYING -> "ম্যাচ চলছে · রেজিস্ট্রেশন বন্ধ"
-                                remainingSpots == 0L -> "রুম পূর্ণ"
-                                else -> "$remainingSpots টি সিট খালি"
-                            },
-                            color = when {
-                                alreadyJoined -> Color(0xFFFDE68A)
-                                remainingSpots == 0L || tournament.parsedStatus == TournamentStatus.PLAYING -> Color(0xFFF87171)
-                                else -> Color(0xFF34D399)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "OFFICIAL MATCH RESULTS PUBLISHED",
+                            color = Color(0xFFF59E0B),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = ChakraPetchFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.7.sp,
+                            ),
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Button(
-                        onClick = { showJoinDialog = true },
-                        enabled = !alreadyJoined && !tournament.isClosed && !isBusy && profile?.banned != true,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF5500),
-                            disabledContainerColor = if (alreadyJoined) Color(0xFF059669) else Color(0xFF334155),
-                            disabledContentColor = Color.White,
-                        ),
-                        modifier = Modifier
-                            .height(50.dp)
-                            .width(156.dp)
-                            .testTag("detail_join_button"),
+                } else {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (alreadyJoined) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFFFDE68A), modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("জয়েনড ✓", color = Color(0xFFFDE68A), style = MaterialTheme.typography.titleSmall)
-                        } else {
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (tournament.parsedStatus == TournamentStatus.OPEN) {
+                                LiveMatchCountdownPill(
+                                    startAtMillis = tournament.startAtMillis,
+                                    status = tournament.parsedStatus,
+                                    nowMillis = nowMillis,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
                             Text(
                                 text = when {
-                                    tournament.parsedStatus == TournamentStatus.COMPLETED -> "সম্পন্ন"
-                                    tournament.isFull -> "সিট পূর্ণ"
-                                    tournament.parsedStatus == TournamentStatus.PLAYING -> "রেজিস্ট্রেশন বন্ধ"
-                                    else -> "জয়েন করুন"
+                                    alreadyJoined -> "আপনার স্লট #${myRegistration?.slotNumber ?: 1} নিশ্চিত হয়েছে"
+                                    tournament.parsedStatus == TournamentStatus.PLAYING -> "ম্যাচ চলছে · রেজিস্ট্রেশন বন্ধ"
+                                    remainingSpots == 0L -> "রুম পূর্ণ"
+                                    else -> "$remainingSpots টি সিট খালি"
                                 },
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1,
+                                color = when {
+                                    alreadyJoined -> Color(0xFFFDE68A)
+                                    remainingSpots == 0L || tournament.parsedStatus == TournamentStatus.PLAYING -> Color(0xFFF87171)
+                                    else -> Color(0xFF34D399)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
                             )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Button(
+                            onClick = { showJoinDialog = true },
+                            enabled = !alreadyJoined && !tournament.isClosed && !isBusy && profile?.banned != true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFF5500),
+                                disabledContainerColor = if (alreadyJoined) Color(0xFF059669) else Color(0xFF334155),
+                                disabledContentColor = Color.White,
+                            ),
+                            modifier = Modifier
+                                .height(50.dp)
+                                .width(156.dp)
+                                .testTag("detail_join_button"),
+                        ) {
+                            if (alreadyJoined) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFFFDE68A), modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("জয়েনড ✓", color = Color(0xFFFDE68A), style = MaterialTheme.typography.titleSmall)
+                            } else {
+                                Text(
+                                    text = when {
+                                        tournament.isFull -> "সিট পূর্ণ"
+                                        tournament.parsedStatus == TournamentStatus.PLAYING -> "রেজিস্ট্রেশন বন্ধ"
+                                        else -> "জয়েন করুন"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
@@ -1035,6 +1231,277 @@ fun MatchDetailScreen(
                 onJoinMatch(tournament, slotCount, playerNames, ffUid) { showJoinDialog = false }
             },
         )
+    }
+
+    if (showProofDialog) {
+        SubmitProofDialog(
+            tournament = tournament,
+            profile = profile,
+            mySlotNumber = myRegistration?.slotNumber ?: 1L,
+            isBusy = isBusy,
+            onDismiss = { showProofDialog = false },
+            onSubmit = { base64, note, done ->
+                onSubmitProof(
+                    tournament.id,
+                    tournament.title,
+                    profile?.userId ?: "",
+                    profile?.gamerTag ?: "PLAYER",
+                    myRegistration?.slotNumber ?: 1L,
+                    base64,
+                    note,
+                ) {
+                    showProofDialog = false
+                    done()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SubmitProofDialog(
+    tournament: Tournament,
+    profile: UserProfile?,
+    mySlotNumber: Long,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (String, String, () -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var note by remember { mutableStateOf("") }
+    var selectedBase64 by remember { mutableStateOf("") }
+    var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var pickError by remember { mutableStateOf<String?>(null) }
+    var isProcessingImage by remember { mutableStateOf(false) }
+    var isUploading by remember { mutableStateOf(false) }
+
+    val handlePickedUri: (Uri?) -> Unit = { uri ->
+        if (uri != null) {
+            pickError = null
+            isProcessingImage = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    try {
+                        val contentResolver = context.contentResolver
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        val boundsOk = contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, bounds)
+                            bounds.outWidth > 0 && bounds.outHeight > 0
+                        } == true
+                        if (!boundsOk) {
+                            error("ছবিটি পড়া যায়নি। অনুগ্রহ করে অন্য একটি স্ক্রিনশট বেছে নিন।")
+                        }
+                        val targetMaxDim = 1024
+                        var sampleSize = 1
+                        while (bounds.outWidth / (sampleSize * 2) >= targetMaxDim ||
+                            bounds.outHeight / (sampleSize * 2) >= targetMaxDim
+                        ) {
+                            sampleSize *= 2
+                        }
+                        val decodeOpts = BitmapFactory.Options().apply {
+                            inSampleSize = sampleSize
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                        val decoded = contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, decodeOpts)
+                        } ?: error("ছবিটি সঠিক ফরম্যাটে নেই।")
+
+                        val scaled = if (decoded.width > targetMaxDim || decoded.height > targetMaxDim) {
+                            val ratio = minOf(targetMaxDim.toFloat() / decoded.width, targetMaxDim.toFloat() / decoded.height)
+                            Bitmap.createScaledBitmap(
+                                decoded,
+                                (decoded.width * ratio).toInt().coerceAtLeast(1),
+                                (decoded.height * ratio).toInt().coerceAtLeast(1),
+                                true,
+                            ).also { if (it !== decoded) decoded.recycle() }
+                        } else {
+                            decoded
+                        }
+
+                        var quality = 75
+                        val out = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                        var jpegBytes = out.toByteArray()
+                        while (jpegBytes.size > 180_000 && quality > 30) {
+                            quality -= 10
+                            out.reset()
+                            scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                            jpegBytes = out.toByteArray()
+                        }
+                        if (jpegBytes.size > 380_000) {
+                            error("ছবির সাইজ অনেক বড়। অন্য একটি স্ক্রিনশট দিন।")
+                        }
+                        val encoded = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+                        Result.success("data:image/jpeg;base64,$encoded" to scaled.asImageBitmap())
+                    } catch (_: OutOfMemoryError) {
+                        Result.failure(IllegalStateException("মেমোরি কম থাকায় ছবিটি লোড করা যায়নি। ছোট স্ক্রিনশট দিন।"))
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                }
+                isProcessingImage = false
+                result.onSuccess { (dataUrl, bitmap) ->
+                    selectedBase64 = dataUrl
+                    previewBitmap = bitmap
+                }.onFailure { err ->
+                    pickError = err.message ?: "স্ক্রিনশট লোড করতে সমস্যা হয়েছে।"
+                }
+            }
+        }
+    }
+
+    val documentPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = handlePickedUri,
+    )
+
+    val getContentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = handlePickedUri,
+    )
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = handlePickedUri,
+    )
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.2.dp, ArenaCyan.copy(alpha = 0.6f)),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("ম্যাচ বিজয়ের স্ক্রিনশট প্রুফ", style = MaterialTheme.typography.titleLarge, color = ArenaCyan)
+                }
+                Text(
+                    text = "ম্যাচ: ${tournament.title} (#${tournament.matchCode})\nস্লট #$mySlotNumber · গেমার ট্যাগ: ${profile?.gamerTag ?: "PLAYER"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (previewBitmap != null) {
+                    Image(
+                        bitmap = previewBitmap!!,
+                        contentDescription = "নির্বাচিত ম্যাচ স্ক্রিনশট",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        pickError = null
+                        val launched = runCatching {
+                            documentPickerLauncher.launch(arrayOf("image/*"))
+                        }.isSuccess
+                        if (!launched) {
+                            runCatching {
+                                getContentLauncher.launch("image/*")
+                            }.onFailure {
+                                pickError = "ফাইল ম্যানেজার খোলা যায়নি।"
+                            }
+                        }
+                    },
+                    enabled = !isProcessingImage && !isUploading && !isBusy,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pick_proof_file_button"),
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when {
+                            isProcessingImage -> "স্ক্রিনশট প্রসেস হচ্ছে..."
+                            selectedBase64.startsWith("data:image/") -> "স্ক্রিনশট পরিবর্তন করুন ✓"
+                            else -> "ফাইল / স্ক্রিনশট ফোল্ডার থেকে নিন"
+                        }
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        pickError = null
+                        val launched = runCatching {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }.isSuccess
+                        if (!launched) {
+                            runCatching {
+                                getContentLauncher.launch("image/*")
+                            }.onFailure {
+                                pickError = "গ্যালারি খোলা যায়নি।"
+                            }
+                        }
+                    },
+                    enabled = !isProcessingImage && !isUploading && !isBusy,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pick_proof_image_button"),
+                ) {
+                    Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("গ্যালারি / ফটো পিকার থেকে নিন")
+                }
+
+                if (!pickError.isNullOrBlank()) {
+                    Text(
+                        text = pickError.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(160) },
+                    label = { Text("নোট বা বিবরণ (ঐচ্ছিক)") },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("proof_note_input"),
+                    maxLines = 3,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("cancel_proof_button"),
+                    ) {
+                        Text("বাতিল")
+                    }
+                    Button(
+                        onClick = {
+                            if (selectedBase64.startsWith("data:image/")) {
+                                isUploading = true
+                                onSubmit(selectedBase64, note) {
+                                    isUploading = false
+                                }
+                            } else {
+                                pickError = "প্রথমে ফাইল বা গ্যালারি থেকে স্ক্রিনশট নির্বাচন করুন।"
+                            }
+                        },
+                        enabled = !isBusy && !isUploading && !isProcessingImage && selectedBase64.startsWith("data:image/"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ArenaCyan),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("confirm_submit_proof_button"),
+                    ) {
+                        Text(if (isUploading) "জমা হচ্ছে..." else "জমা দিন", color = Color.Black, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1150,3 +1617,226 @@ private fun MiniTimerChip(text: String) {
         )
     }
 }
+
+@Composable
+private fun ScoreboardParticipantCard(
+    participant: MatchParticipant,
+    displayOrder: Int,
+    isMine: Boolean,
+    isCompleted: Boolean,
+    isDark: Boolean,
+    cardSurface: Color,
+    cardBorder: Color,
+    primaryInk: Color,
+    secondaryInk: Color,
+) {
+    val arenaColors = LocalArenaColors.current
+    val effectiveRank = if (participant.paidRank > 0) participant.paidRank else 0
+    val isTeam = participant.slotCount > 1L || participant.teamNames.size > 1 || participant.memberResults.size > 1
+    val teamLabel = when {
+        participant.memberResults.size >= 3 || participant.teamNames.size >= 3 || participant.slotCount >= 3L -> "SQUAD"
+        isTeam -> "DUO"
+        else -> null
+    }
+    val rankColor = when (effectiveRank) {
+        1 -> ArenaGold
+        2 -> Color(0xFFE2E8F0)
+        3 -> ArenaOrange
+        in 4..5 -> ArenaCyan
+        else -> ArenaOrange
+    }
+    val rankBadgeText = when {
+        isCompleted && effectiveRank == 1 -> "#1"
+        isCompleted && effectiveRank > 0 -> "#$effectiveRank"
+        isCompleted -> "#$displayOrder"
+        else -> "#${participant.slotNumber}"
+    }
+    val highlightBorder = when {
+        isMine -> Color(0xFF10B981)
+        isCompleted && effectiveRank == 1 -> ArenaGold.copy(alpha = 0.8f)
+        isCompleted && effectiveRank > 0 -> ArenaCyan.copy(alpha = 0.55f)
+        else -> cardBorder
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isCompleted && effectiveRank == 1 && isDark) Color(0xFF1B1609) else cardSurface,
+        border = BorderStroke(if (isMine || effectiveRank == 1) 1.4.dp else 1.dp, highlightBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("scoreboard_participant_${participant.userId}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(rankColor.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = rankBadgeText,
+                        color = rankColor,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = participant.gamerTag.ifBlank { "PLAYER" },
+                            color = primaryInk,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (teamLabel != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = ArenaCyan.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.45f)),
+                            ) {
+                                Text(
+                                    text = teamLabel,
+                                    color = ArenaCyan,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        if (isMine) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFF10B981).copy(alpha = 0.18f),
+                            ) {
+                                Text(
+                                    text = "আপনি",
+                                    color = Color(0xFF10B981),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (isCompleted) {
+                        Text(
+                            text = buildString {
+                                append("স্লট #${participant.slotNumber}")
+                                append(" · কিল ${participant.paidKills}")
+                                if (effectiveRank == 1) append(" · BOOYAH #1")
+                                else if (effectiveRank > 0) append(" · র‍্যাংক #$effectiveRank")
+                            },
+                            color = secondaryInk,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    } else {
+                        if (participant.teamNames.size > 1) {
+                            Text(
+                                text = "টিম: ${participant.teamNames.joinToString(", ")}",
+                                color = secondaryInk,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = if (participant.slotCount > 1) {
+                                "স্লট #${participant.slotNumber} · ${participant.slotCount}টি স্লট কনফার্মড"
+                            } else {
+                                "স্লট #${participant.slotNumber} কনফার্মড"
+                            },
+                            color = secondaryInk,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                if (isCompleted) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (participant.paidAmount > 0L) arenaColors.accentGreenContainer else MaterialTheme.colorScheme.background,
+                        border = BorderStroke(
+                            1.dp,
+                            if (participant.paidAmount > 0L) arenaColors.accentGreen.copy(alpha = 0.55f) else cardBorder,
+                        ),
+                    ) {
+                        Text(
+                            text = "৳${participant.paidAmount}",
+                            color = if (participant.paidAmount > 0L) arenaColors.accentGreen else secondaryInk,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                } else {
+                    Icon(Icons.Rounded.Verified, contentDescription = "কনফার্মড", tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
+                }
+            }
+
+            if (isCompleted && participant.memberResults.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isDark) Color(0xFF0A1224) else MaterialTheme.colorScheme.background)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    participant.memberResults.forEachIndexed { mIdx, member ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${mIdx + 1}. ${member.name.ifBlank { "Player ${mIdx + 1}" }}",
+                                color = primaryInk,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "${member.kills} কিল" + if (member.rank > 0) " · #${member.rank}" else "",
+                                color = secondaryInk,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "৳${member.reward}",
+                                color = if (member.reward > 0L) arenaColors.accentGreen else secondaryInk,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                        }
+                    }
+                }
+            } else if (isCompleted && participant.teamNames.size > 1) {
+                Text(
+                    text = "টিম সদস্য: ${participant.teamNames.joinToString(" · ")}",
+                    color = secondaryInk,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+

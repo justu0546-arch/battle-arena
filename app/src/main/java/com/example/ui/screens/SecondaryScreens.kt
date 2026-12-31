@@ -82,6 +82,8 @@ import com.example.data.model.UserProfile
 import com.example.ui.components.ArenaSubTopBar
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LiveMatchCountdownPill
+import com.example.ui.components.ProofUploadReminderBanner
+import com.example.ui.components.SlotKickWarningBanner
 import com.example.ui.components.arenaCyberBackdrop
 import com.example.ui.theme.ArenaAmberPillBg
 import com.example.ui.theme.ArenaAmberPillText
@@ -527,17 +529,17 @@ fun MyJoinedMatchesScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = ArenaAmberPillBg,
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = "⚠ সতর্কতা: যেই স্লটে (#${reg.slotNumber}) জয়েন করেছেন, অবশ্যই সেই স্লটেই থাকতে হবে — নয়তো কিক মারা হবে!",
-                                    color = ArenaAmberPillText,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            if (liveStatus != TournamentStatus.COMPLETED && !ArenaCatalog.isEFootballMode(reg.modeId)) {
+                                SlotKickWarningBanner(
+                                    slotNumber = reg.slotNumber,
+                                    isDark = arenaColors.isDark,
+                                    compact = true,
+                                )
+                            }
+                            if (liveStatus != TournamentStatus.COMPLETED && !ArenaCatalog.isBrMode(reg.modeId)) {
+                                ProofUploadReminderBanner(
+                                    isDark = arenaColors.isDark,
+                                    compact = true,
                                 )
                             }
                             Surface(
