@@ -1,4 +1,4 @@
-# Battle Arena — ওয়েবসাইট ও কাস্টম ডোমেইন (`battlearena.xyz`) সেটআপ গাইড
+# Battle Arena — ওয়েবসাইট ও কাস্টম ডোমেইন (`battlearenabd.xyz`) সেটআপ গাইড
 
 আপনার ওয়েবসাইট ফাইল (`app/website/index.html`) সম্পূর্ণভাবে GitHub লিংকমুক্ত ও একই ডোমেইন থেকে সরাসরি `battle-arena.apk` ডাউনলোডের জন্য প্রস্তুত।
 

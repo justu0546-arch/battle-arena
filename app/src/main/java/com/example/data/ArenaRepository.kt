@@ -2404,10 +2404,26 @@ class ArenaRepository(
         return try {
             requireUserId()
             val cutoff = System.currentTimeMillis() - MATCH_PROOF_TTL_MS
-            val snap = db.collectionGroup("matchProofs").get().await()
-            val expiredRefs = snap.documents.mapNotNull { doc ->
-                val ts = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
-                if (ts > 0L && ts < cutoff) doc.reference else null
+            val pageSize = 50L
+            val expiredRefs = mutableListOf<com.google.firebase.firestore.DocumentReference>()
+            var lastDoc: DocumentSnapshot? = null
+            var scanned = 0
+            while (scanned < 2000) {
+                var query = db.collectionGroup("matchProofs").limit(pageSize)
+                if (lastDoc != null) {
+                    query = query.startAfter(lastDoc)
+                }
+                val snap = query.get().await()
+                if (snap.isEmpty) break
+                for (doc in snap.documents) {
+                    val ts = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                    if (ts > 0L && ts < cutoff) {
+                        expiredRefs.add(doc.reference)
+                    }
+                }
+                scanned += snap.size()
+                lastDoc = snap.documents.lastOrNull()
+                if (snap.size() < pageSize.toInt()) break
             }
             if (expiredRefs.isEmpty()) return Result.success(0)
             val ops = expiredRefs.map { ref ->
@@ -2428,15 +2444,23 @@ class ArenaRepository(
         val path = "tournaments/*/matchProofs (deleteAll)"
         return try {
             requireUserId()
-            val snap = db.collectionGroup("matchProofs").get().await()
-            val refs = snap.documents.map { it.reference }
-            if (refs.isEmpty()) return Result.success(0)
-            val ops = refs.map { ref ->
-                val op: (WriteBatch) -> Unit = { batch -> batch.delete(ref) }
-                op
+            val pageSize = 50L
+            var totalDeleted = 0
+            var iterations = 0
+            while (iterations < 40) {
+                val snap = db.collectionGroup("matchProofs").limit(pageSize).get().await()
+                if (snap.isEmpty) break
+                val ops = snap.documents.map { doc ->
+                    val ref = doc.reference
+                    val op: (WriteBatch) -> Unit = { batch -> batch.delete(ref) }
+                    op
+                }
+                commitOpsInChunks(ops, chunkSize = 400)
+                totalDeleted += snap.size()
+                iterations += 1
+                if (snap.size() < pageSize.toInt()) break
             }
-            commitOpsInChunks(ops, chunkSize = 400)
-            Result.success(refs.size)
+            Result.success(totalDeleted)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
