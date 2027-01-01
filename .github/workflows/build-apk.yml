@@ -387,3 +387,14 @@ jobs:
             echo "- **Latest Deployment URL:** ${DEPLOY_URL}" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+          if [ "$PROJECT_NAME" != "battle-arena-gaming-bd" ]; then
+            echo "Also publishing guaranteed public alias: battle-arena-gaming-bd.pages.dev"
+            npx --yes wrangler@4 pages project create "battle-arena-gaming-bd" --production-branch="main" || true
+            ALIAS_OUT=$(npx --yes wrangler@4 pages deploy _cf_site \
+              --project-name="battle-arena-gaming-bd" \
+              --branch="main" \
+              --commit-dirty=true 2>&1)
+            echo "$ALIAS_OUT"
+            echo "- **Cloudflare Direct URL:** https://battle-arena-gaming-bd.pages.dev" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
