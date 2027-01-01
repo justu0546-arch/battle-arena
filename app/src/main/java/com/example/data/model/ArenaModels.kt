@@ -370,8 +370,176 @@ data class MatchProof(
     val proofImageBase64: String = "",
     val note: String = "",
     val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val rewardPaid: Boolean = false,
+    val rewardAmount: Long = 0L,
+    val rewardNote: String = "",
+    val rewardedBy: String = "",
+    @ServerTimestamp val rewardedAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
 )
+
+enum class MatchDealStatus(val labelBn: String) {
+    OPEN("ওপেন"),
+    NEGOTIATING("কাস্টমাইজ চলছে"),
+    ADMIN_REVIEW("অ্যাডমিন রিভিউ"),
+    SCHEDULED("রুম ফিক্সড"),
+    SETTLED("সম্পন্ন"),
+    CANCELLED("বাতিল"),
+    REFUNDED("রিফান্ড"),
+    ;
+
+    companion object {
+        fun fromRaw(raw: String): MatchDealStatus =
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: OPEN
+    }
+}
+
+/**
+ * Automatic Match Deal commission & winning prize calculator:
+ * - Entry fee <= 70 BDT (<=50 and 51..70): Admin 20%, Winner 80% of total pot
+ * - Entry fee 71..400 BDT: Admin 30%, Winner 70% of total pot
+ * - Entry fee > 400 BDT: Admin 40%, Winner 60% of total pot
+ */
+data class MatchDealPricing(
+    val entryFee: Long,
+    val totalPot: Long,
+    val adminPercent: Int,
+    val winnerPercent: Int,
+    val adminCommission: Long,
+    val winnerPrize: Long,
+) {
+    companion object {
+        fun calculate(entryFee: Long): MatchDealPricing {
+            val fee = entryFee.coerceAtLeast(0L)
+            val pot = fee * 2L
+            val adminPct = when {
+                fee <= 70L -> 20
+                fee <= 400L -> 30
+                else -> 40
+            }
+            val winnerPct = 100 - adminPct
+            val adminCut = (pot * adminPct) / 100L
+            val winPrize = (pot - adminCut).coerceAtLeast(0L)
+            return MatchDealPricing(
+                entryFee = fee,
+                totalPot = pot,
+                adminPercent = adminPct,
+                winnerPercent = winnerPct,
+                adminCommission = adminCut,
+                winnerPrize = winPrize,
+            )
+        }
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class MatchDealMessage(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val playerTag: String = "",
+    val senderRole: String = "PLAYER", // PLAYER, OWNER, MOD
+    val messageType: String = "TEXT",
+    val message: String = "",
+    val dealId: String = "",
+    val visibility: String = "PUBLIC",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class MatchDeal(
+    @DocumentId val id: String = "",
+    val dealCode: String = "",
+    val creatorUid: String = "",
+    val creatorTag: String = "",
+    val opponentUid: String = "",
+    val opponentTag: String = "",
+    val targetOpponentTag: String = "",
+    val gameCategory: String = "FREE_FIRE", // FREE_FIRE, EFOOTBALL
+    val modeLabel: String = "1v1 CS",
+    val mapName: String = "Bermuda",
+    val entryFee: Long = 0L,
+    val totalPot: Long = 0L,
+    val adminWinningPrize: Long = 0L,
+    val creatorPaidFromDeposit: Long = 0L,
+    val creatorPaidFromWinning: Long = 0L,
+    val opponentPaidFromDeposit: Long = 0L,
+    val opponentPaidFromWinning: Long = 0L,
+    val termsVersion: Long = 1L,
+    val creatorApprovedVersion: Long = 0L,
+    val opponentApprovedVersion: Long = 0L,
+    val lastEditedByUid: String = "",
+    val noRefundAccepted: Boolean = false,
+    val rulesNote: String = "",
+    val scheduleLabel: String = "",
+    val roomId: String = "",
+    val roomPassword: String = "",
+    val winnerUid: String = "",
+    val winnerTag: String = "",
+    val status: String = MatchDealStatus.OPEN.name,
+    val visibility: String = "PUBLIC",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val parsedStatus: MatchDealStatus get() = MatchDealStatus.fromRaw(status)
+    val pricing: MatchDealPricing get() = MatchDealPricing.calculate(entryFee)
+    val effectiveWinningPrize: Long
+        get() = if (adminWinningPrize > 0L) adminWinningPrize else pricing.winnerPrize
+    val adminProfitEstimate: Long
+        get() = (totalPot - effectiveWinningPrize).coerceAtLeast(0L)
+    val hasCreatorApprovedCurrent: Boolean
+        get() = creatorApprovedVersion == termsVersion && termsVersion > 0L
+    val hasOpponentApprovedCurrent: Boolean
+        get() = opponentApprovedVersion == termsVersion && termsVersion > 0L
+    val hasLegacyCreatorEscrow: Boolean
+        get() = (creatorPaidFromDeposit + creatorPaidFromWinning) > 0L
+}
+
+@Keep
+@IgnoreExtraProperties
+data class MatchDealRoomCredentials(
+    val roomId: String = "",
+    val roomPassword: String = "",
+    val scheduleLabel: String = "",
+)
+
+enum class PlayerReportStatus(val labelBn: String) {
+    OPEN("রিভিউ বাকি"),
+    REVIEWED("দেখা হয়েছে"),
+    ACTION_TAKEN("অ্যাকশন নেওয়া হয়েছে"),
+    DISMISSED("বাতিল"),
+    ;
+
+    companion object {
+        fun fromRaw(raw: String): PlayerReportStatus =
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: OPEN
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class PlayerReport(
+    @DocumentId val id: String = "",
+    val reporterUid: String = "",
+    val reporterTag: String = "",
+    val reportedTag: String = "",
+    val matchOrDealCode: String = "",
+    val reasonCategory: String = "",
+    val description: String = "",
+    val durationMs: Long = 0L,
+    val fileSizeBytes: Long = 0L,
+    val chunkCount: Int = 0,
+    val mimeType: String = "video/mp4",
+    val thumbnailBase64: String = "",
+    val status: String = PlayerReportStatus.OPEN.name,
+    val adminNote: String = "",
+    val expiresAtMillis: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+) {
+    val parsedStatus: PlayerReportStatus get() = PlayerReportStatus.fromRaw(status)
+}
 
 
 @Keep
@@ -422,6 +590,8 @@ sealed interface AppScreen {
     data object MyJoinedMatches : AppScreen
     data object ReferEarn : AppScreen
     data object SupportChat : AppScreen
+    data object MatchDeals : AppScreen
+    data object VideoReport : AppScreen
     data object Terms : AppScreen
     data object AdminPanel : AppScreen
 }

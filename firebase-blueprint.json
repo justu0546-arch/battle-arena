@@ -169,7 +169,7 @@
     },
     "UsedTrxId": {
       "title": "UsedTrxId",
-      "description": "Immutable TrxID registry used to prevent duplicate instant deposit claims.",
+      "description": "Immutable composite TrxID+Amount lock registry preventing duplicate deposits with matching TrxID and amount.",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
@@ -179,6 +179,30 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "amount", "provider", "trxId", "createdAt"]
+    },
+    "PlayerReport": {
+      "title": "PlayerReport",
+      "description": "Player-submitted 15-second max video cheat/dispute report with lazy-loaded chunked MP4 subcollection and 24h auto-purge.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "reporterTag": { "type": "string" },
+        "reportedTag": { "type": "string" },
+        "matchOrDealCode": { "type": "string" },
+        "reasonCategory": { "type": "string" },
+        "description": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "fileSizeBytes": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "mimeType": { "type": "string" },
+        "thumbnailBase64": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "ACTION_TAKEN", "DISMISSED"] },
+        "adminNote": { "type": "string" },
+        "expiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reporterTag", "reportedTag", "matchOrDealCode", "reasonCategory", "description", "durationMs", "fileSizeBytes", "chunkCount", "mimeType", "thumbnailBase64", "status", "adminNote", "expiresAtMillis", "createdAt", "updatedAt"]
     },
     "BannedDevice": {
       "title": "BannedDevice",
@@ -291,6 +315,84 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "email", "gamerTag", "active", "addedBy", "createdAt", "updatedAt"]
+    },
+    "MatchProof": {
+      "title": "MatchProof",
+      "description": "Player-submitted match victory screenshot proof with atomic admin reward lock fields.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string" },
+        "matchTitle": { "type": "string" },
+        "userId": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "slotNumber": { "type": "integer" },
+        "proofImageBase64": { "type": "string" },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "rewardPaid": { "type": "boolean" },
+        "rewardAmount": { "type": "integer" },
+        "rewardNote": { "type": "string" },
+        "rewardedBy": { "type": "string" },
+        "rewardedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchId", "userId", "gamerTag", "slotNumber", "proofImageBase64", "status", "createdAt"]
+    },
+    "MatchDealMessage": {
+      "title": "MatchDealMessage",
+      "description": "Global player chat message and embedded Match Deal reference card in the Match Deal Arena.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "playerTag": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["PLAYER", "OWNER", "MOD"] },
+        "messageType": { "type": "string", "enum": ["TEXT", "DEAL_CARD", "SYSTEM"] },
+        "message": { "type": "string" },
+        "dealId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "playerTag", "senderRole", "messageType", "message", "visibility", "createdAt"]
+    },
+    "MatchDeal": {
+      "title": "MatchDeal",
+      "description": "P2P Match Deal with immediate atomic escrow hold, admin-assigned prize/room, and winner settlement.",
+      "type": "object",
+      "properties": {
+        "dealCode": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "creatorTag": { "type": "string" },
+        "opponentUid": { "type": "string" },
+        "opponentTag": { "type": "string" },
+        "gameCategory": { "type": "string", "enum": ["FREE_FIRE", "EFOOTBALL"] },
+        "modeLabel": { "type": "string" },
+        "mapName": { "type": "string" },
+        "entryFee": { "type": "integer" },
+        "totalPot": { "type": "integer" },
+        "adminWinningPrize": { "type": "integer" },
+        "creatorPaidFromDeposit": { "type": "integer" },
+        "creatorPaidFromWinning": { "type": "integer" },
+        "opponentPaidFromDeposit": { "type": "integer" },
+        "opponentPaidFromWinning": { "type": "integer" },
+        "rulesNote": { "type": "string" },
+        "scheduleLabel": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomPassword": { "type": "string" },
+        "winnerUid": { "type": "string" },
+        "winnerTag": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "ADMIN_REVIEW", "SCHEDULED", "SETTLED", "CANCELLED", "REFUNDED"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "dealCode", "creatorUid", "creatorTag", "opponentUid", "opponentTag",
+        "gameCategory", "modeLabel", "mapName", "entryFee", "totalPot",
+        "adminWinningPrize", "creatorPaidFromDeposit", "creatorPaidFromWinning",
+        "opponentPaidFromDeposit", "opponentPaidFromWinning", "rulesNote",
+        "scheduleLabel", "roomId", "roomPassword", "winnerUid", "winnerTag",
+        "status", "visibility", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -302,7 +404,10 @@
     "/notifications/{notifId}": { "schema": { "$ref": "#/entities/ArenaNotification" }, "description": "Admin broadcasts and custom Room ID notifications." },
     "/tournaments/{matchId}": { "schema": { "$ref": "#/entities/Tournament" }, "description": "Admin-managed live Free Fire tournaments." },
     "/tournaments/{matchId}/participants/{participantUid}": { "schema": { "$ref": "#/entities/MatchParticipant" }, "description": "Public joined slot roster for each tournament (zero PII)." },
+    "/tournaments/{matchId}/matchProofs/{proofId}": { "schema": { "$ref": "#/entities/MatchProof" }, "description": "Player-submitted match proof screenshots with admin payout lock." },
     "/supportMessages/{msgId}": { "schema": { "$ref": "#/entities/SupportMessage" }, "description": "Player & Admin live support messages." },
+    "/matchDealMessages/{msgId}": { "schema": { "$ref": "#/entities/MatchDealMessage" }, "description": "Global player chat stream & embedded Match Deal cards." },
+    "/matchDeals/{dealId}": { "schema": { "$ref": "#/entities/MatchDeal" }, "description": "P2P Match Deals with atomic escrow holds and admin room/prize settlement." },
     "/leaderboard/{entryId}": { "schema": { "$ref": "#/entities/LeaderboardEntry" }, "description": "Public competitive rankings from real players." },
     "/recentWins/{winId}": { "schema": { "$ref": "#/entities/RecentWin" }, "description": "Verified recent tournament payouts from real matches." },
     "/config/{docId}": { "schema": { "$ref": "#/entities/PaymentConfig" }, "description": "Admin-configured payment receiver numbers, auto-deposit settings & Telegram support link." },

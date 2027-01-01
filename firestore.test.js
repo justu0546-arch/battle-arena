@@ -198,7 +198,7 @@ test("Strict Anti-Hack Policy: clients can NEVER auto-credit balance or tamper i
 
   // Player CANNOT auto-credit balance even with a matching TrxID (Admin approval is mandatory)
   const autoCreditBatch = alice.batch();
-  autoCreditBatch.set(alice.collection("usedTrxIds").doc(realTrx), {
+  autoCreditBatch.set(alice.collection("usedTrxIds").doc(`${realTrx}_450`), {
     userId: ALICE_UID,
     amount: 450,
     provider: "bKash",
@@ -225,9 +225,9 @@ test("Strict Anti-Hack Policy: clients can NEVER auto-credit balance or tamper i
   });
   await assertFails(autoCreditBatch.commit());
 
-  // Player CAN only submit a PENDING deposit request batched with a usedTrxIds lock; money stays 0 until Admin approves
+  // Player CAN only submit a PENDING deposit request batched with a composite usedTrxIds (TrxID_Amount) lock
   const validPendingBatch = alice.batch();
-  validPendingBatch.set(alice.collection("usedTrxIds").doc(realTrx), {
+  validPendingBatch.set(alice.collection("usedTrxIds").doc(`${realTrx}_450`), {
     userId: ALICE_UID,
     amount: 450,
     provider: "bKash",
@@ -248,9 +248,9 @@ test("Strict Anti-Hack Policy: clients can NEVER auto-credit balance or tamper i
     updatedAt: ts,
   });
   await assertSucceeds(validPendingBatch.commit());
-  // Locked TrxID cannot be updated, deleted, or reused by Bob
-  await assertFails(alice.collection("usedTrxIds").doc(realTrx).update({ amount: 9999 }));
-  await assertFails(alice.collection("usedTrxIds").doc(realTrx).delete());
+  // Locked composite key cannot be updated, deleted, or reused by Bob for SAME amount
+  await assertFails(alice.collection("usedTrxIds").doc(`${realTrx}_450`).update({ amount: 9999 }));
+  await assertFails(alice.collection("usedTrxIds").doc(`${realTrx}_450`).delete());
   await assertFails(
     bob.collection("walletRequests").doc("dup_dep_1").set({
       userId: BOB_UID,
@@ -266,6 +266,29 @@ test("Strict Anti-Hack Policy: clients can NEVER auto-credit balance or tamper i
       updatedAt: ts,
     })
   );
+  // Same TrxID with DIFFERENT amount IS permitted by confirmed TrxID+Amount rule
+  const diffAmtBatch = bob.batch();
+  diffAmtBatch.set(bob.collection("usedTrxIds").doc(`${realTrx}_600`), {
+    userId: BOB_UID,
+    amount: 600,
+    provider: "bKash",
+    trxId: realTrx,
+    createdAt: ts,
+  });
+  diffAmtBatch.set(bob.collection("walletRequests").doc("diff_amt_dep_1"), {
+    userId: BOB_UID,
+    playerTag: "BobFF",
+    txType: "DEPOSIT",
+    amount: 600,
+    provider: "bKash",
+    reference: realTrx,
+    accountNumber: "INV-1000",
+    note: "Different amount same TrxID",
+    status: "PENDING",
+    createdAt: ts,
+    updatedAt: ts,
+  });
+  await assertSucceeds(diffAmtBatch.commit());
 
   // Admin can send distinct DEPOSIT_ADDED, WINNING_REWARD, and WITHDRAW_COMPLETED targeted notifications
   await assertSucceeds(
@@ -943,4 +966,386 @@ test("Primary Owner can appoint Moderators with operational Admin powers while b
     })
   );
 });
+
+test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred escrow, admin alert & delete on settle", async () => {
+  const admin = adminDb();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 2000);
+
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).set(freshProfile(ALICE_UID)));
+  await assertSucceeds(bob.collection("users").doc(BOB_UID).set(freshProfile(BOB_UID)));
+  await assertSucceeds(admin.collection("users").doc(ALICE_UID).update({ balance: 60, winningBalance: 40, updatedAt: ts }));
+  await assertSucceeds(admin.collection("users").doc(BOB_UID).update({ balance: 100, winningBalance: 20, updatedAt: ts }));
+
+  // Normal player can send TEXT chat; CANNOT post DEAL_CARD or SYSTEM messages into chat
+  await assertSucceeds(
+    alice.collection("matchDealMessages").doc("msg_txt_1").set({
+      userId: ALICE_UID,
+      playerTag: "PlayerOneFF",
+      senderRole: "PLAYER",
+      messageType: "TEXT",
+      message: "Anyone up for 1v1 CS?",
+      visibility: "PUBLIC",
+      createdAt: ts,
+    })
+  );
+  await assertFails(
+    alice.collection("matchDealMessages").doc("msg_card_blocked").set({
+      userId: ALICE_UID,
+      playerTag: "PlayerOneFF",
+      senderRole: "PLAYER",
+      messageType: "DEAL_CARD",
+      message: "Spam deal card",
+      visibility: "PUBLIC",
+      createdAt: ts,
+    })
+  );
+  await assertFails(
+    alice.collection("matchDealMessages").doc("msg_spoof_1").set({
+      userId: ALICE_UID,
+      playerTag: "FakeOwner",
+      senderRole: "OWNER",
+      messageType: "TEXT",
+      message: "I am owner",
+      visibility: "PUBLIC",
+      createdAt: ts,
+    })
+  );
+
+  // Create OPEN deal with ZERO escrow deducted yet
+  const dealId1 = "md_1735689000111_101";
+  await assertSucceeds(
+    alice.collection("matchDeals").doc(dealId1).set({
+      dealCode: "MD-101",
+      creatorUid: ALICE_UID,
+      creatorTag: "PlayerOneFF",
+      opponentUid: "",
+      opponentTag: "",
+      targetOpponentTag: "BobFF",
+      gameCategory: "FREE_FIRE",
+      modeLabel: "1v1 CS",
+      mapName: "Bermuda",
+      entryFee: 50,
+      totalPot: 100,
+      adminWinningPrize: 0,
+      creatorPaidFromDeposit: 0,
+      creatorPaidFromWinning: 0,
+      opponentPaidFromDeposit: 0,
+      opponentPaidFromWinning: 0,
+      termsVersion: 1,
+      creatorApprovedVersion: 0,
+      opponentApprovedVersion: 0,
+      lastEditedByUid: ALICE_UID,
+      noRefundAccepted: false,
+      rulesNote: "Headshot only",
+      scheduleLabel: "Tonight 9 PM",
+      roomId: "",
+      roomPassword: "",
+      winnerUid: "",
+      winnerTag: "",
+      status: "OPEN",
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Bob joins OPEN deal -> NEGOTIATING (still no money deducted)
+  await assertSucceeds(
+    bob.collection("matchDeals").doc(dealId1).update({
+      opponentUid: BOB_UID,
+      opponentTag: "BobFF",
+      status: "NEGOTIATING",
+      updatedAt: new Date(Date.now() - 1500),
+    })
+  );
+
+  // Bob customizes entry fee to ৳60 -> termsVersion bumps to 2 & approvals reset
+  await assertSucceeds(
+    bob.collection("matchDeals").doc(dealId1).update({
+      entryFee: 60,
+      totalPot: 120,
+      rulesNote: "No grenade, 7 rounds",
+      termsVersion: 2,
+      creatorApprovedVersion: 0,
+      opponentApprovedVersion: 0,
+      lastEditedByUid: BOB_UID,
+      updatedAt: new Date(Date.now() - 1200),
+    })
+  );
+
+  // Alice approves version 2 first (no balance deducted yet)
+  await assertSucceeds(
+    alice.collection("matchDeals").doc(dealId1).update({
+      creatorApprovedVersion: 2,
+      noRefundAccepted: true,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Bob approves version 2 second -> atomic dual escrow debit (৳60 each) + ADMIN_REVIEW + Admin alert notification
+  const finalizeBatch = bob.batch();
+  finalizeBatch.update(bob.collection("matchDeals").doc(dealId1), {
+    opponentApprovedVersion: 2,
+    noRefundAccepted: true,
+    creatorPaidFromDeposit: 60,
+    creatorPaidFromWinning: 0,
+    opponentPaidFromDeposit: 60,
+    opponentPaidFromWinning: 0,
+    status: "ADMIN_REVIEW",
+    updatedAt: new Date(Date.now() - 800),
+  });
+  finalizeBatch.update(bob.collection("users").doc(ALICE_UID), {
+    balance: 0,
+    winningBalance: 40,
+    lastTrxRef: dealId1,
+    updatedAt: new Date(Date.now() - 800),
+  });
+  finalizeBatch.update(bob.collection("users").doc(BOB_UID), {
+    balance: 40,
+    winningBalance: 20,
+    lastTrxRef: dealId1,
+    updatedAt: new Date(Date.now() - 800),
+  });
+  finalizeBatch.set(bob.collection("walletRequests").doc("wr_dual_a"), {
+    userId: ALICE_UID,
+    playerTag: "PlayerOneFF",
+    txType: "ENTRY_FEE",
+    amount: 60,
+    provider: "Match Deal",
+    reference: dealId1,
+    accountNumber: "MD-101",
+    note: "Deal #MD-101 Auto-Join",
+    status: "COMPLETED",
+    createdAt: new Date(Date.now() - 800),
+    updatedAt: new Date(Date.now() - 800),
+  });
+  finalizeBatch.set(bob.collection("walletRequests").doc("wr_dual_b"), {
+    userId: BOB_UID,
+    playerTag: "BobFF",
+    txType: "ENTRY_FEE",
+    amount: 60,
+    provider: "Match Deal",
+    reference: dealId1,
+    accountNumber: "MD-101",
+    note: "Deal #MD-101 Auto-Join",
+    status: "COMPLETED",
+    createdAt: new Date(Date.now() - 800),
+    updatedAt: new Date(Date.now() - 800),
+  });
+  finalizeBatch.set(bob.collection("notifications").doc("notif_deal_admin_1"), {
+    title: "নতুন ম্যাচ ডিল অ্যাপ্রুভাল · #MD-101",
+    message: "PlayerOneFF vs BobFF (৳60) কনফার্ম হয়েছে!",
+    type: "DEAL_APPROVAL_REQUEST",
+    matchCode: dealId1,
+    visibility: "TARGETED",
+    targetUserIds: [],
+    createdAt: new Date(Date.now() - 800),
+  });
+  await assertSucceeds(finalizeBatch.commit());
+
+  // Admin approves, keeps public parent roomId/roomPassword EMPTY, writes private roomAccess/credentials
+  const approveBatch = admin.batch();
+  approveBatch.update(admin.collection("matchDeals").doc(dealId1), {
+    adminWinningPrize: 100,
+    roomId: "",
+    roomPassword: "",
+    scheduleLabel: "Tonight 9:30 PM",
+    status: "SCHEDULED",
+    updatedAt: new Date(Date.now() - 500),
+  });
+  approveBatch.set(
+    admin.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials"),
+    {
+      roomId: "998811",
+      roomPassword: "22",
+      scheduleLabel: "Tonight 9:30 PM",
+      updatedAt: new Date(Date.now() - 500),
+    }
+  );
+  await assertSucceeds(approveBatch.commit());
+
+  // Joined players (Alice & Bob) and Admin CAN read credentials; outsider (Charlie) MUST BE DENIED!
+  const charlie = testEnv.authenticatedContext("charlie_uid", { email: "charlie@example.com" }).firestore();
+  await assertSucceeds(alice.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
+  await assertSucceeds(bob.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
+  await assertSucceeds(admin.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
+  await assertFails(charlie.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
+  await assertFails(charlie.collection("matchDeals").doc(dealId1).collection("roomAccess").get());
+  await assertFails(alice.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").update({
+    roomId: "hack",
+    roomPassword: "00",
+    scheduleLabel: "Now",
+    updatedAt: new Date(),
+  }));
+
+  const settleBatch = admin.batch();
+  settleBatch.delete(admin.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials"));
+  settleBatch.update(admin.collection("users").doc(BOB_UID), {
+    winningBalance: 120,
+    matchesWon: 1,
+    matchesPlayed: 1,
+    totalEarnings: 100,
+    updatedAt: new Date(Date.now() - 200),
+  });
+  settleBatch.delete(admin.collection("matchDeals").doc(dealId1));
+  await assertSucceeds(settleBatch.commit());
+});
+
+test("Video Player Reports: <=15s chunked upload succeeds; >16s fails; non-owner blocked; Admin reads & purges", async () => {
+  const admin = adminDb();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 2000);
+  const reportId = "vr_1735689000999_101";
+
+  // >16s video MUST fail
+  await assertFails(
+    alice.collection("playerReports").doc("vr_too_long").set({
+      reporterUid: ALICE_UID,
+      reporterTag: "PlayerOneFF",
+      reportedTag: "CheaterFF",
+      matchOrDealCode: "MD-101",
+      reasonCategory: "হ্যাক / চিটিং",
+      description: "Auto headshot",
+      durationMs: 22000,
+      fileSizeBytes: 500000,
+      chunkCount: 1,
+      mimeType: "video/mp4",
+      thumbnailBase64: "data:image/jpeg;base64,AAAA",
+      status: "OPEN",
+      adminNote: "",
+      expiresAtMillis: Date.now() + 86400000,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Valid <=15s video report batched with chunk 0 succeeds
+  const reportBatch = alice.batch();
+  reportBatch.set(alice.collection("playerReports").doc(reportId), {
+    reporterUid: ALICE_UID,
+    reporterTag: "PlayerOneFF",
+    reportedTag: "CheaterFF",
+    matchOrDealCode: "MD-101",
+    reasonCategory: "হ্যাক / চিটিং",
+    description: "Auto headshot proof",
+    durationMs: 12000,
+    fileSizeBytes: 1000,
+    chunkCount: 1,
+    mimeType: "video/mp4",
+    thumbnailBase64: "data:image/jpeg;base64,AAAA",
+    status: "OPEN",
+    adminNote: "",
+    expiresAtMillis: Date.now() + 86400000,
+    createdAt: ts,
+    updatedAt: ts,
+  });
+  reportBatch.set(alice.collection("playerReports").doc(reportId).collection("chunks").doc("0"), {
+    chunkIndex: 0,
+    data: "AAAA",
+  });
+  await assertSucceeds(reportBatch.commit());
+
+  // Bob cannot read Alice's report or chunk
+  await assertFails(bob.collection("playerReports").doc(reportId).get());
+  await assertFails(bob.collection("playerReports").doc(reportId).collection("chunks").doc("0").get());
+
+  // Admin can read, update status, and purge chunk + report
+  await assertSucceeds(admin.collection("playerReports").doc(reportId).get());
+  await assertSucceeds(admin.collection("playerReports").doc(reportId).collection("chunks").get());
+  await assertSucceeds(
+    admin.collection("playerReports").doc(reportId).update({
+      status: "ACTION_TAKEN",
+      adminNote: "Player banned after video review",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertSucceeds(admin.collection("playerReports").doc(reportId).collection("chunks").doc("0").delete());
+  await assertSucceeds(admin.collection("playerReports").doc(reportId).delete());
+});
+
+test("MatchProof payout lock: Admin approves & rewards once; double-payout amount change fails; player blocked", async () => {
+  const admin = adminDb();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const ts = new Date(Date.now() - 2000);
+
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).set(freshProfile(ALICE_UID)));
+  await assertSucceeds(
+    admin.collection("tournaments").doc("m_proof_1").set({
+      matchCode: "55110",
+      modeId: "cs_headshot",
+      title: "CS Headshot Clash",
+      scheduleLabel: "Tonight 8 PM",
+      mapName: "Bermuda",
+      matchType: "1v1",
+      platform: "Android",
+      totalPrize: 180,
+      perKill: 0,
+      entryFee: 100,
+      joinedCount: 2,
+      maxSlots: 2,
+      roomId: "",
+      roomPassword: "",
+      status: "PLAYING",
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Alice submits proof (cannot pre-set rewardPaid)
+  await assertFails(
+    alice.collection("tournaments").doc("m_proof_1").collection("matchProofs").doc("p_cheat").set({
+      matchId: "m_proof_1",
+      matchTitle: "CS Headshot Clash",
+      userId: ALICE_UID,
+      gamerTag: "PlayerOneFF",
+      slotNumber: 1,
+      proofImageBase64: "data:image/jpeg;base64,AAAA",
+      note: "I won",
+      status: "PENDING",
+      rewardPaid: true,
+      createdAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    alice.collection("tournaments").doc("m_proof_1").collection("matchProofs").doc("p_1").set({
+      matchId: "m_proof_1",
+      matchTitle: "CS Headshot Clash",
+      userId: ALICE_UID,
+      gamerTag: "PlayerOneFF",
+      slotNumber: 1,
+      proofImageBase64: "data:image/jpeg;base64,AAAA",
+      note: "Won 7-3",
+      status: "PENDING",
+      createdAt: ts,
+    })
+  );
+
+  // Admin approves proof & sets rewardPaid lock
+  await assertSucceeds(
+    admin.collection("tournaments").doc("m_proof_1").collection("matchProofs").doc("p_1").update({
+      status: "APPROVED",
+      rewardPaid: true,
+      rewardAmount: 180,
+      rewardNote: "Screenshot verified winner",
+      rewardedBy: ADMIN_UID,
+      rewardedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Subsequent attempt to alter rewardAmount once rewardPaid == true MUST FAIL
+  await assertFails(
+    admin.collection("tournaments").doc("m_proof_1").collection("matchProofs").doc("p_1").update({
+      status: "APPROVED",
+      rewardPaid: true,
+      rewardAmount: 500,
+      rewardedAt: new Date(Date.now() - 200),
+    })
+  );
+});
+
 

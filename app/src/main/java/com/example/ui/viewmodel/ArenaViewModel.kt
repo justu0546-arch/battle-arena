@@ -3,17 +3,29 @@ package com.example.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
+import android.net.Uri
 import com.example.data.ArenaRepository
+import com.example.data.MatchDealRepository
+import com.example.data.PreparedVideoReport
+import com.example.data.VideoReportRepository
 import com.example.data.model.ADMIN_EMAIL
 import com.example.data.model.ArenaNotification
 import com.example.data.model.IncomingPayment
 import com.example.data.model.LeaderboardEntry
+import com.example.data.model.MatchDeal
+import com.example.data.model.MatchDealMessage
+import com.example.data.model.MatchDealRoomCredentials
+import com.example.data.model.MatchDealStatus
 import com.example.data.model.MatchParticipant
+import com.example.data.model.MatchProof
 import com.example.data.model.MatchRegistration
 import com.example.data.model.ModePrizePreset
 import com.example.data.model.ModeratorAccess
 import com.example.data.model.PaymentConfig
 import com.example.data.model.PaymentVerificationMode
+import com.example.data.model.PlayerReport
+import com.example.data.model.PlayerReportStatus
 import com.example.data.model.PlayerSettlementInput
 import com.example.data.model.RecentWin
 import com.example.data.model.SquadMemberResult
@@ -24,6 +36,7 @@ import com.example.data.model.UiState
 import com.example.data.model.UserProfile
 import com.example.data.model.WalletRequest
 import com.google.firebase.firestore.FirebaseFirestoreException
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -48,6 +61,8 @@ class ArenaViewModel(
     googleDisplayName: String?,
     emailVerified: Boolean,
     private val deviceKey: String = "",
+    private val matchDealRepository: MatchDealRepository = repository.createMatchDealRepository(),
+    private val videoReportRepository: VideoReportRepository = repository.createVideoReportRepository(),
 ) : ViewModel() {
 
     val isPrimaryAdmin: Boolean =
@@ -147,6 +162,82 @@ class ArenaViewModel(
             .map<List<RecentWin>, UiState<List<RecentWin>>> { UiState.Success(it) }
             .catch { e -> handleStreamError("recentWins", e)?.let { emit(UiState.Error(it)) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val matchDealMessagesState: StateFlow<UiState<List<MatchDealMessage>>> =
+        matchDealRepository.observeMatchDealMessages(currentUserId)
+            .map<List<MatchDealMessage>, UiState<List<MatchDealMessage>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("matchDealMessages", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    val matchDealsState: StateFlow<UiState<List<MatchDeal>>> =
+        matchDealRepository.observeMatchDeals(currentUserId)
+            .map<List<MatchDeal>, UiState<List<MatchDeal>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("matchDeals", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    private val _dealCredentialsMap = MutableStateFlow<Map<String, MatchDealRoomCredentials>>(emptyMap())
+    val dealCredentialsMap: StateFlow<Map<String, MatchDealRoomCredentials>> = _dealCredentialsMap.asStateFlow()
+
+    fun loadDealCredentialsIfAuthorized(deals: List<MatchDeal>, isAdmin: Boolean) {
+        val authorizedIds = deals
+            .filter {
+                it.parsedStatus == MatchDealStatus.SCHEDULED &&
+                    (isAdmin || it.creatorUid == currentUserId || it.opponentUid == currentUserId)
+            }
+            .map { it.id }
+            .toSet()
+        // Drop stale entries for deleted/completed deals
+        val currentMap = _dealCredentialsMap.value
+        val pruned = currentMap.filterKeys { it in authorizedIds }
+        if (pruned.size != currentMap.size) {
+            _dealCredentialsMap.value = pruned
+        }
+        val toFetch = authorizedIds.filter { it !in pruned }
+        if (toFetch.isEmpty()) return
+        viewModelScope.launch {
+            toFetch.forEach { dealId ->
+                matchDealRepository.fetchDealRoomCredentials(dealId)
+                    .onSuccess { creds ->
+                        if (creds != null) {
+                            _dealCredentialsMap.value = _dealCredentialsMap.value + (dealId to creds)
+                        }
+                    }
+            }
+        }
+    }
+
+    val myVideoReportsState: StateFlow<UiState<List<PlayerReport>>> =
+        videoReportRepository.observeMyReports(currentUserId)
+            .map<List<PlayerReport>, UiState<List<PlayerReport>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("myVideoReports", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminVideoReportsState: StateFlow<UiState<List<PlayerReport>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) videoReportRepository.observeAllReportsForAdmin() else flowOf(emptyList())
+        }
+            .map<List<PlayerReport>, UiState<List<PlayerReport>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminVideoReports", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    private val _proofMatchParticipantsMap = MutableStateFlow<Map<String, List<MatchParticipant>>>(emptyMap())
+    val proofMatchParticipantsMap: StateFlow<Map<String, List<MatchParticipant>>> = _proofMatchParticipantsMap.asStateFlow()
+
+    fun loadParticipantsForProofMatch(matchId: String, forceRefresh: Boolean = false) {
+        val cleanId = matchId.trim()
+        if (cleanId.isBlank()) return
+        if (!forceRefresh && _proofMatchParticipantsMap.value.containsKey(cleanId)) return
+        viewModelScope.launch {
+            repository.fetchMatchParticipants(cleanId)
+                .onSuccess { list ->
+                    _proofMatchParticipantsMap.value = _proofMatchParticipantsMap.value + (cleanId to list)
+                }
+                .onFailure { err ->
+                    _messages.emit("প্লেয়ার তালিকা লোড করা যায়নি: ${err.message ?: "ত্রুটি"}")
+                }
+        }
+    }
 
     // --- ADMIN & MODERATOR STREAMS (strictly empty when non-admin/non-moderator) ---
 
@@ -287,6 +378,247 @@ class ArenaViewModel(
         onDone: () -> Unit = {},
     ) = runMutation("স্ক্রিনশট প্রুফ স্ট্যাটাস আপডেট করা হয়েছে: $newStatus", onDone) {
         repository.adminReviewMatchProof(matchId, proofId, newStatus)
+    }
+
+    fun adminApproveMatchProofAndReward(
+        proof: MatchProof,
+        rewardAmount: Long,
+        rewardNote: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("স্ক্রিনশট অনুমোদিত! ${proof.gamerTag}-এর উইনিং ব্যালেন্সে ৳$rewardAmount যোগ হয়েছে।", onDone) {
+        matchDealRepository.adminApproveMatchProofAndReward(proof, rewardAmount, rewardNote)
+    }
+
+    fun sendMatchDealMessage(
+        playerTag: String,
+        message: String,
+        onDone: () -> Unit = {},
+    ) {
+        val role = when {
+            isPrimaryAdmin -> "OWNER"
+            isModerator.value -> "MOD"
+            else -> "PLAYER"
+        }
+        viewModelScope.launch {
+            matchDealRepository.sendChatMessage(playerTag, message, role)
+                .onSuccess { onDone() }
+                .onFailure { err -> _messages.emit(err.message ?: "মেসেজ পাঠানো যায়নি।") }
+        }
+    }
+
+    fun createMatchDeal(
+        profile: UserProfile,
+        gameCategory: String,
+        modeLabel: String,
+        mapName: String,
+        entryFee: Long,
+        rulesNote: String,
+        scheduleLabel: String,
+        targetOpponentTag: String = "",
+        onDone: () -> Unit = {},
+    ) = runMutation("নতুন ম্যাচ চ্যালেঞ্জ ডিল বোর্ডে পোস্ট হয়েছে! দুজন অ্যাপ্রুভ করলে তবেই টাকা কাটবে।", onDone) {
+        matchDealRepository.createMatchDeal(
+            profile = profile,
+            gameCategory = gameCategory,
+            modeLabel = modeLabel,
+            mapName = mapName,
+            entryFee = entryFee,
+            rulesNote = rulesNote,
+            scheduleLabel = scheduleLabel,
+            targetOpponentTag = targetOpponentTag,
+        ).map { }
+    }
+
+    fun joinDealForNegotiation(
+        profile: UserProfile,
+        deal: MatchDeal,
+        onDone: () -> Unit = {},
+    ) = runMutation("চ্যালেঞ্জ নেওয়া হয়েছে! এখন দুজন মিলে কাস্টমাইজ করে অ্যাপ্রুভ করুন।", onDone) {
+        matchDealRepository.joinDealForNegotiation(profile, deal.id).map { }
+    }
+
+    fun updateDealTerms(
+        deal: MatchDeal,
+        gameCategory: String,
+        modeLabel: String,
+        mapName: String,
+        entryFee: Long,
+        rulesNote: String,
+        scheduleLabel: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("ডিল আপডেট হয়েছে! দুজনকে আবার অ্যাপ্রুভ করতে হবে।", onDone) {
+        matchDealRepository.updateDealTerms(
+            dealId = deal.id,
+            gameCategory = gameCategory,
+            modeLabel = modeLabel,
+            mapName = mapName,
+            entryFee = entryFee,
+            rulesNote = rulesNote,
+            scheduleLabel = scheduleLabel,
+        )
+    }
+
+    fun approveDealTerms(
+        deal: MatchDeal,
+        onDone: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                matchDealRepository.approveDealTerms(deal.id)
+                    .onSuccess { finalized ->
+                        if (finalized) {
+                            _messages.emit("ডিল #${deal.dealCode} কনফার্ম! দুজনের টাকা কেটে অ্যাডমিনের কাছে পাঠানো হয়েছে।")
+                        } else {
+                            _messages.emit("আপনার সম্মতি সেভ হয়েছে! অপোনেন্ট অ্যাপ্রুভ করলেই দুজনের টাকা কেটে জয়েন হবে।")
+                        }
+                        onDone()
+                    }
+                    .onFailure { err ->
+                        _messages.emit(err.message ?: "অ্যাপ্রুভ করা যায়নি।")
+                    }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
+    fun cancelOpenMatchDeal(
+        profile: UserProfile,
+        deal: MatchDeal,
+        onDone: () -> Unit = {},
+    ) = runMutation(
+        if (deal.hasLegacyCreatorEscrow) "ডিল #${deal.dealCode} বাতিল ও ৳${deal.entryFee} রিফান্ড হয়েছে।"
+        else "ডিল #${deal.dealCode} বাতিল করা হয়েছে।",
+        onDone,
+    ) {
+        matchDealRepository.cancelOpenMatchDeal(profile, deal.id)
+    }
+
+    fun adminApproveAndFixDeal(
+        deal: MatchDeal,
+        winningPrize: Long,
+        roomId: String,
+        roomPassword: String,
+        scheduleLabel: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("ডিল #${deal.dealCode} অ্যাপ্রুভ ও রুম পাসওয়ার্ড পাঠানো হয়েছে! (প্রাইজ ৳$winningPrize)", onDone) {
+        matchDealRepository.adminApproveAndFixDeal(
+            deal = deal,
+            winningPrize = winningPrize,
+            roomId = roomId,
+            roomPassword = roomPassword,
+            scheduleLabel = scheduleLabel,
+        ).onSuccess {
+            _dealCredentialsMap.value = _dealCredentialsMap.value + (
+                deal.id to MatchDealRoomCredentials(
+                    roomId = roomId.trim().take(40),
+                    roomPassword = roomPassword.trim().take(40),
+                    scheduleLabel = scheduleLabel.trim().ifBlank { deal.scheduleLabel }.take(60),
+                )
+            )
+        }
+    }
+
+    fun adminSettleMatchDeal(
+        deal: MatchDeal,
+        winnerUid: String,
+        winnerTag: String,
+        winningPrizeOverride: Long? = null,
+        onDone: () -> Unit = {},
+    ) {
+        val displayAmt = winningPrizeOverride?.takeIf { it > 0L } ?: deal.effectiveWinningPrize
+        runMutation("বিজয়ী $winnerTag-কে ৳$displayAmt দেওয়া হয়েছে এবং ডিল বোর্ড থেকে মুছে ফেলা হয়েছে!", onDone) {
+            matchDealRepository.adminSettleMatchDeal(
+                deal = deal,
+                winnerUid = winnerUid,
+                winnerTag = winnerTag,
+                winningPrizeOverride = winningPrizeOverride,
+            ).map { }
+        }
+    }
+
+    fun adminRefundMatchDeal(
+        deal: MatchDeal,
+        reason: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("ডিল #${deal.dealCode} রিফান্ড ও ডিল বোর্ড থেকে মুছে ফেলা হয়েছে।", onDone) {
+        matchDealRepository.adminRefundMatchDeal(
+            deal = deal,
+            reason = reason,
+        )
+    }
+
+    // --- 15s CHUNKED VIDEO REPORTS ---
+
+    suspend fun inspectReportVideo(context: Context, uri: Uri): Result<PreparedVideoReport> =
+        videoReportRepository.inspectSelectedVideo(context, uri)
+
+    fun submitVideoReport(
+        context: Context,
+        prepared: PreparedVideoReport,
+        reporterTag: String,
+        reportedTag: String,
+        matchOrDealCode: String,
+        reasonCategory: String,
+        description: String,
+        onProgress: (Float) -> Unit,
+        onDone: () -> Unit,
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                videoReportRepository.submitVideoReport(
+                    context = context,
+                    prepared = prepared,
+                    reporterTag = reporterTag,
+                    reportedTag = reportedTag,
+                    matchOrDealCode = matchOrDealCode,
+                    reasonCategory = reasonCategory,
+                    description = description,
+                    onProgress = onProgress,
+                )
+                    .onSuccess {
+                        _messages.emit("ভিডিও রিপোর্ট জমা হয়েছে! অ্যাডমিন শীঘ্রই রিভিউ করবেন।")
+                        onDone()
+                    }
+                    .onFailure { err ->
+                        _messages.emit(err.message ?: "রিপোর্ট পাঠানো যায়নি।")
+                    }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
+    suspend fun downloadReportVideo(context: Context, report: PlayerReport): Result<File> =
+        videoReportRepository.downloadVideoToTempFile(context, report)
+
+    fun adminUpdateReportStatus(
+        reportId: String,
+        newStatus: PlayerReportStatus,
+        adminNote: String,
+        onDone: () -> Unit = {},
+    ) = runMutation("রিপোর্ট স্ট্যাটাস আপডেট হয়েছে: ${newStatus.labelBn}", onDone) {
+        videoReportRepository.updateReportStatus(reportId, newStatus, adminNote)
+    }
+
+    fun adminDeleteReport(reportId: String, onDone: () -> Unit = {}) =
+        runMutation("রিপোর্ট ও ভিডিও মুছে ফেলা হয়েছে।", onDone) {
+            videoReportRepository.deleteReportWithChunks(reportId)
+        }
+
+    fun adminPurgeExpiredReports(silent: Boolean = true, onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            videoReportRepository.purgeExpiredReports()
+                .onSuccess { count ->
+                    if (!silent && count > 0) {
+                        _messages.emit("২৪ ঘণ্টার পুরোনো ${count}টি ভিডিও রিপোর্ট অটো-ডিলিট হয়েছে।")
+                    }
+                    onDone(count)
+                }
+                .onFailure { onDone(0) }
+        }
     }
 
     fun adminDeleteMatchProof(

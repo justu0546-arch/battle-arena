@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.OutlinedButton
@@ -87,6 +88,7 @@ import com.example.ui.components.LivePulseDot
 import com.example.ui.components.WalletBalancePill
 import com.example.ui.components.arenaCyberBackdrop
 import com.example.ui.theme.ArenaCyan
+import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
 import com.example.ui.theme.BkashPink
 import com.example.ui.theme.LocalArenaColors
@@ -105,6 +107,7 @@ fun HomeScreen(
     pendingRequestsCount: Int,
     notificationsEnabled: Boolean,
     unreadNotificationsCount: Int = 0,
+    openDealsCount: Int = 0,
     banned: Boolean = false,
     banReason: String = "",
     depositGuideVideoUrl: String = "",
@@ -114,6 +117,8 @@ fun HomeScreen(
     onOpenEFootballModes: () -> Unit = {},
     onOpenVideoUrl: (String) -> Unit = {},
     onOpenLeaderboard: () -> Unit,
+    onOpenMatchDeals: () -> Unit = {},
+    onOpenVideoReport: () -> Unit = {},
     onOpenSupport: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAdmin: () -> Unit,
@@ -360,6 +365,154 @@ fun HomeScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(announcement, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                         }
+                    }
+                }
+            }
+
+            // Futuristic Match Deal Arena & Global Chat Entry Banner
+            item {
+                val isDark = arenaColors.isDark
+                Surface(
+                    onClick = onOpenMatchDeals,
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isDark) Color(0xE0071832) else Color.White,
+                    border = BorderStroke(
+                        width = 1.25.dp,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                ArenaCyan.copy(alpha = 0.85f),
+                                ArenaGold.copy(alpha = 0.80f),
+                            ),
+                        ),
+                    ),
+                    shadowElevation = if (isDark) 6.dp else 3.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_match_deal_banner"),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        ArenaCyan.copy(alpha = if (isDark) 0.14f else 0.08f),
+                                        Color.Transparent,
+                                        ArenaGold.copy(alpha = if (isDark) 0.14f else 0.08f),
+                                    ),
+                                ),
+                            )
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            MatchDealEmblem(size = 42.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "ম্যাচ ডিল ও গ্লোবাল চ্যাট",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (openDealsCount > 0) ArenaGold.copy(alpha = 0.22f) else ArenaCyan.copy(alpha = 0.18f),
+                                        border = BorderStroke(
+                                            0.75.dp,
+                                            if (openDealsCount > 0) ArenaGold.copy(alpha = 0.65f) else ArenaCyan.copy(alpha = 0.6f),
+                                        ),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            LivePulseDot(color = if (openDealsCount > 0) ArenaGold else ArenaCyan)
+                                            Text(
+                                                text = if (openDealsCount > 0) "$openDealsCount ওপেন" else "লাইভ",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                                color = if (openDealsCount > 0) ArenaGold else ArenaCyan,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = "প্লেয়ারদের সাথে কথা বলুন ও 1v1 / স্কোয়াড ডিল করুন",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = ArenaCyan.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.55f)),
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "ম্যাচ ডিল খুলুন",
+                                        tint = ArenaCyan,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 15-Second Video Report Shortcut Pill
+            item {
+                val isDark = arenaColors.isDark
+                Surface(
+                    onClick = onOpenVideoReport,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isDark) Color(0xD91E0F1A) else Color(0xFFFFF1F2),
+                    border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("home_video_report_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Videocam,
+                            contentDescription = "ভিডিও রিপোর্ট",
+                            tint = Color(0xFFEF4444),
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "হ্যাক বা ফাউল রিপোর্ট (সর্বোচ্চ ১৫ সেকেন্ড ভিডিও)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "রিপোর্ট",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color(0xFFEF4444),
+                        )
                     }
                 }
             }
@@ -932,13 +1085,51 @@ fun HomeScreen(
             }
         }
 
-        // Floating 24/7 Support Bubble matching screenshot
-        FloatingSupportBadge(
-            onClick = onOpenSupport,
+        // Floating Match Deal shortcut stacked above 24/7 Support Bubble
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 16.dp, bottom = 104.dp),
-        )
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box {
+                Surface(
+                    onClick = onOpenMatchDeals,
+                    shape = CircleShape,
+                    color = if (arenaColors.isDark) Color(0xEB071B36) else Color(0xFF0A2242),
+                    border = BorderStroke(
+                        width = 1.6.dp,
+                        brush = Brush.sweepGradient(listOf(ArenaCyan, ArenaGold, ArenaCyan)),
+                    ),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .size(54.dp)
+                        .testTag("home_match_deal_fab"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        MatchDealEmblem(size = 32.dp)
+                    }
+                }
+                if (openDealsCount > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ArenaGold,
+                        border = BorderStroke(1.dp, Color(0xFF061326)),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd),
+                    ) {
+                        Text(
+                            text = if (openDealsCount > 9) "9+" else "$openDealsCount",
+                            color = Color(0xFF061326),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.ExtraBold),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+            FloatingSupportBadge(onClick = onOpenSupport)
+        }
     }
 
     if (showDepositGuideDialog) {

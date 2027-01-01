@@ -76,6 +76,7 @@ import com.example.data.DeviceIdentity
 import com.example.data.ThemePreferences
 import com.example.data.model.AppScreen
 import com.example.data.model.BottomNavTab
+import com.example.data.model.MatchDealStatus
 import com.example.data.model.ModePrizePreset
 import com.example.data.model.PaymentConfig
 import com.example.data.model.TxStatus
@@ -92,6 +93,7 @@ import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GameModesScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LeaderboardScreen
+import com.example.ui.screens.MatchDealScreen
 import com.example.ui.screens.MatchDetailScreen
 import com.example.ui.screens.MatchListScreen
 import com.example.ui.screens.MyJoinedMatchesScreen
@@ -101,6 +103,7 @@ import com.example.ui.screens.ReferEarnScreen
 import com.example.ui.screens.ShopScreen
 import com.example.ui.screens.SupportChatScreen
 import com.example.ui.screens.TermsScreen
+import com.example.ui.screens.VideoReportScreen
 import com.example.ui.screens.WalletScreen
 import com.example.ui.screens.WithdrawScreen
 import com.example.ui.theme.BattleArenaTheme
@@ -330,6 +333,12 @@ private fun AuthenticatedBattleArena(
     val adminRequestsState by viewModel.adminRequestsState.collectAsStateWithLifecycle()
     val adminTournamentsState by viewModel.adminTournamentsState.collectAsStateWithLifecycle()
     val adminMatchProofsState by viewModel.adminMatchProofsState.collectAsStateWithLifecycle()
+    val matchDealMessagesState by viewModel.matchDealMessagesState.collectAsStateWithLifecycle()
+    val matchDealsState by viewModel.matchDealsState.collectAsStateWithLifecycle()
+    val dealCredentialsMap by viewModel.dealCredentialsMap.collectAsStateWithLifecycle()
+    val myVideoReportsState by viewModel.myVideoReportsState.collectAsStateWithLifecycle()
+    val adminVideoReportsState by viewModel.adminVideoReportsState.collectAsStateWithLifecycle()
+    val proofMatchParticipantsMap by viewModel.proofMatchParticipantsMap.collectAsStateWithLifecycle()
     val deviceBannedMessage by viewModel.deviceBannedMessage.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
@@ -343,6 +352,20 @@ private fun AuthenticatedBattleArena(
     val recentWins = (recentWinsState as? UiState.Success)?.data.orEmpty()
     val adminRequests = (adminRequestsState as? UiState.Success)?.data.orEmpty()
     val adminMatchProofs = (adminMatchProofsState as? UiState.Success)?.data.orEmpty()
+    val matchDealMessages = (matchDealMessagesState as? UiState.Success)?.data.orEmpty()
+    val matchDeals = (matchDealsState as? UiState.Success)?.data.orEmpty()
+    val myVideoReports = (myVideoReportsState as? UiState.Success)?.data.orEmpty()
+    val adminVideoReports = (adminVideoReportsState as? UiState.Success)?.data.orEmpty()
+
+    LaunchedEffect(matchDeals, hasAdminAccess) {
+        viewModel.loadDealCredentialsIfAuthorized(matchDeals, hasAdminAccess)
+    }
+
+    val openDealsCount = remember(matchDeals) {
+        matchDeals.count {
+            it.parsedStatus == MatchDealStatus.OPEN || it.parsedStatus == MatchDealStatus.NEGOTIATING
+        }
+    }
 
     val pendingRequestsCount = remember(adminRequests) {
         adminRequests.count {
@@ -352,9 +375,30 @@ private fun AuthenticatedBattleArena(
     }
 
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Main(BottomNavTab.HOME)) }
+    var videoReportInitialCode by remember { mutableStateOf("") }
     var showNotifPromptDialog by remember { mutableStateOf(false) }
     var showNotifInboxDialog by remember { mutableStateOf(false) }
+    val alertedAdminDealIds = remember { mutableSetOf<String>() }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Notify admin locally when a new dual-approved deal enters ADMIN_REVIEW
+    LaunchedEffect(hasAdminAccess, matchDeals, profile?.notificationsEnabled) {
+        if (hasAdminAccess && profile?.notificationsEnabled == true) {
+            matchDeals.filter { it.parsedStatus == MatchDealStatus.ADMIN_REVIEW }.forEach { deal ->
+                if (alertedAdminDealIds.add(deal.id)) {
+                    withContext(Dispatchers.IO) {
+                        ArenaNotificationHelper.showNotification(
+                            context = context,
+                            notifId = "deal_review_${deal.id}",
+                            title = "নতুন ম্যাচ ডিল অ্যাপ্রুভাল #${deal.dealCode}",
+                            message = "${deal.creatorTag} বনাম ${deal.opponentTag} · এন্ট্রি ৳${deal.entryFee} · রুম পাসওয়ার্ড দিন।",
+                            type = "DEAL_APPROVAL_REQUEST",
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { msg ->
@@ -592,6 +636,7 @@ private fun AuthenticatedBattleArena(
                                         pendingRequestsCount = pendingRequestsCount,
                                         notificationsEnabled = profile?.notificationsEnabled == true,
                                         unreadNotificationsCount = unreadNotificationsCount,
+                                        openDealsCount = openDealsCount,
                                         banned = profile?.banned == true,
                                         banReason = profile?.banReason.orEmpty(),
                                         onToggleTheme = onToggleTheme,
@@ -599,6 +644,11 @@ private fun AuthenticatedBattleArena(
                                         onOpenFreeFireModes = { currentScreen = AppScreen.FreeFireModes },
                                         onOpenEFootballModes = { currentScreen = AppScreen.EFootballModes },
                                         onOpenLeaderboard = { currentScreen = AppScreen.Leaderboard },
+                                        onOpenMatchDeals = { currentScreen = AppScreen.MatchDeals },
+                                        onOpenVideoReport = {
+                                            videoReportInitialCode = ""
+                                            currentScreen = AppScreen.VideoReport
+                                        },
                                         onOpenSupport = openTelegramDirect,
                                         onOpenVideoUrl = openExternalVideoUrl,
                                         onOpenNotifications = {
@@ -672,6 +722,14 @@ private fun AuthenticatedBattleArena(
                         profile = profile,
                         isBusy = isBusy,
                         isAdmin = hasAdminAccess,
+                        modePresets = modePresets,
+                        onCreateTournamentInMode = if (hasAdminAccess) {
+                            { modeId, title, sched, map, type, prize, perKill, entry, slots, rId, rPass, startAtMillis, rankCount, rankPrizes, saveAsPreset, done ->
+                                viewModel.adminCreateTournament(
+                                    modeId, title, sched, map, type, prize, perKill, entry, slots, rId, rPass, startAtMillis, rankCount, rankPrizes, saveAsPreset, done,
+                                )
+                            }
+                        } else null,
                         onBack = {
                             currentScreen = if (ArenaCatalog.isEFootballMode(screen.modeId)) {
                                 AppScreen.EFootballModes
@@ -840,6 +898,95 @@ private fun AuthenticatedBattleArena(
                         )
                     }
 
+                    AppScreen.MatchDeals -> MatchDealScreen(
+                        profile = profile,
+                        messages = matchDealMessages,
+                        deals = matchDeals,
+                        dealCredentialsMap = dealCredentialsMap,
+                        isAdmin = hasAdminAccess,
+                        isBusy = isBusy,
+                        onBack = goHome,
+                        onCopyToast = { viewModel.emitMessage(it) },
+                        onOpenVideoReport = { code ->
+                            videoReportInitialCode = code
+                            currentScreen = AppScreen.VideoReport
+                        },
+                        onSendMessage = { msg, done ->
+                            viewModel.sendMatchDealMessage(playerTag, msg, done)
+                        },
+                        onCreateDeal = { gameCategory, modeLabel, mapName, entryFee, rulesNote, scheduleLabel, targetOpponentTag, done ->
+                            val currentProfile = profile
+                            if (currentProfile != null) {
+                                viewModel.createMatchDeal(
+                                    profile = currentProfile,
+                                    gameCategory = gameCategory,
+                                    modeLabel = modeLabel,
+                                    mapName = mapName,
+                                    entryFee = entryFee,
+                                    rulesNote = rulesNote,
+                                    scheduleLabel = scheduleLabel,
+                                    targetOpponentTag = targetOpponentTag,
+                                    onDone = done,
+                                )
+                            } else {
+                                viewModel.emitMessage("প্রোফাইল লোড হয়নি। একটু অপেক্ষা করুন।")
+                            }
+                        },
+                        onJoinDeal = { deal, done ->
+                            val currentProfile = profile
+                            if (currentProfile != null) {
+                                viewModel.joinDealForNegotiation(currentProfile, deal, done)
+                            } else {
+                                viewModel.emitMessage("প্রোফাইল লোড হয়নি। একটু অপেক্ষা করুন।")
+                            }
+                        },
+                        onUpdateDealTerms = { deal, gameCategory, modeLabel, mapName, entryFee, rulesNote, scheduleLabel, done ->
+                            viewModel.updateDealTerms(
+                                deal = deal,
+                                gameCategory = gameCategory,
+                                modeLabel = modeLabel,
+                                mapName = mapName,
+                                entryFee = entryFee,
+                                rulesNote = rulesNote,
+                                scheduleLabel = scheduleLabel,
+                                onDone = done,
+                            )
+                        },
+                        onApproveDeal = { deal, done ->
+                            viewModel.approveDealTerms(deal, done)
+                        },
+                        onCancelDeal = { deal, done ->
+                            val currentProfile = profile
+                            if (currentProfile != null) {
+                                viewModel.cancelOpenMatchDeal(currentProfile, deal, done)
+                            } else {
+                                viewModel.emitMessage("প্রোফাইল লোড হয়নি। একটু অপেক্ষা করুন।")
+                            }
+                        },
+                    )
+
+                    AppScreen.VideoReport -> VideoReportScreen(
+                        playerTag = playerTag,
+                        myReports = myVideoReports,
+                        isBusy = isBusy,
+                        initialMatchOrDealCode = videoReportInitialCode,
+                        onBack = goHome,
+                        onInspectVideo = { ctx, uri -> viewModel.inspectReportVideo(ctx, uri) },
+                        onSubmitReport = { ctx, prepared, reportedTag, matchCode, reason, desc, onProgress, onDone ->
+                            viewModel.submitVideoReport(
+                                context = ctx,
+                                prepared = prepared,
+                                reporterTag = playerTag,
+                                reportedTag = reportedTag,
+                                matchOrDealCode = matchCode,
+                                reasonCategory = reason,
+                                description = desc,
+                                onProgress = onProgress,
+                                onDone = onDone,
+                            )
+                        },
+                    )
+
                     AppScreen.Terms -> TermsScreen(onBack = goProfile)
 
                     AppScreen.AdminPanel -> {
@@ -874,6 +1021,10 @@ private fun AuthenticatedBattleArena(
                                 modePresets = modePresets,
                                 adminMatchParticipants = adminMatchParticipants,
                                 matchProofs = adminMatchProofs,
+                                matchDeals = matchDeals,
+                                dealCredentialsMap = dealCredentialsMap,
+                                videoReports = adminVideoReports,
+                                proofMatchParticipantsMap = proofMatchParticipantsMap,
                                 isPrimaryAdmin = viewModel.isPrimaryAdmin,
                                 moderators = moderators,
                                 isBusy = isBusy,
@@ -881,12 +1032,39 @@ private fun AuthenticatedBattleArena(
                                 onBack = goProfile,
                                 onCopyToast = { viewModel.emitMessage(it) },
                                 onSelectMatchForAdmin = { viewModel.selectMatchForAdmin(it) },
+                                onLoadParticipantsForProofMatch = { matchId ->
+                                    viewModel.loadParticipantsForProofMatch(matchId)
+                                },
                                 onApproveRequest = { req, confirmedAmt, done ->
                                     viewModel.adminApproveRequest(req, confirmedAmt, done)
                                 },
                                 onRejectRequest = { req, reason -> viewModel.adminRejectRequest(req, reason) },
                                 onReviewMatchProof = { matchId, proofId, newStatus, done ->
                                     viewModel.adminReviewMatchProof(matchId, proofId, newStatus, done)
+                                },
+                                onApproveProofAndReward = { proof, rewardAmt, rewardNote, done ->
+                                    viewModel.adminApproveMatchProofAndReward(proof, rewardAmt, rewardNote, done)
+                                },
+                                onApproveAndFixDeal = { deal, winningPrize, roomId, roomPass, schedLabel, done ->
+                                    viewModel.adminApproveAndFixDeal(deal, winningPrize, roomId, roomPass, schedLabel, done)
+                                },
+                                onSettleDealWinner = { deal, winnerUid, winnerTag, winningPrizeOverride, done ->
+                                    viewModel.adminSettleMatchDeal(deal, winnerUid, winnerTag, winningPrizeOverride, done)
+                                },
+                                onRefundDeal = { deal, reason, done ->
+                                    viewModel.adminRefundMatchDeal(deal, reason, done)
+                                },
+                                onDownloadReportVideo = { ctx, report ->
+                                    viewModel.downloadReportVideo(ctx, report)
+                                },
+                                onUpdateReportStatus = { reportId, status, note, done ->
+                                    viewModel.adminUpdateReportStatus(reportId, status, note, done)
+                                },
+                                onDeleteReport = { reportId, done ->
+                                    viewModel.adminDeleteReport(reportId, done)
+                                },
+                                onPurgeExpiredReports = { silent, onDone ->
+                                    viewModel.adminPurgeExpiredReports(silent, onDone)
                                 },
                                 onDeleteMatchProof = { matchId, proofId, done ->
                                     viewModel.adminDeleteMatchProof(matchId, proofId, done)

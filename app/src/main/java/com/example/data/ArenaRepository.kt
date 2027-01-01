@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import com.example.R
 import com.example.data.model.ADMIN_EMAIL
 import com.example.data.model.ArenaNotification
@@ -31,6 +32,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
@@ -59,6 +61,29 @@ class ArenaRepository(
     private fun requireUserId(): String =
         auth.currentUser?.uid
             ?: throw IllegalStateException("Please sign in with Google before continuing.")
+
+    fun createMatchDealRepository(): MatchDealRepository = MatchDealRepository(db, auth)
+
+    fun createVideoReportRepository(): VideoReportRepository = VideoReportRepository(db, auth)
+
+    /** On-demand fetch of all registered players for a match (used in Screenshot Proof winner selector). */
+    suspend fun fetchMatchParticipants(matchId: String): Result<List<MatchParticipant>> = try {
+        val cleanId = matchId.trim()
+        if (cleanId.isBlank()) return Result.success(emptyList())
+        val snap = db.collection("tournaments")
+            .document(cleanId)
+            .collection("participants")
+            .orderBy("slotNumber", Query.Direction.ASCENDING)
+            .get()
+            .await()
+        val list = snap.documents.mapNotNull { it.toObject(MatchParticipant::class.java) }
+        Result.success(list)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e("ArenaRepository", "fetchMatchParticipants failed for $matchId", e)
+        Result.failure(e)
+    }
 
     private fun userDoc(uid: String) = db.collection("users").document(uid)
 
@@ -620,7 +645,8 @@ class ArenaRepository(
             }
 
             val queuedAmount = (amount ?: 0L).coerceAtLeast(0L)
-            val usedTrxRef = db.collection("usedTrxIds").document(cleanTrx)
+            val lockKey = TrxIdUtils.buildLockKey(cleanTrx, queuedAmount)
+            val usedTrxRef = db.collection("usedTrxIds").document(lockKey)
             val reqRef = db.collection("walletRequests").document()
             val safeTag = playerTag.trim().take(40).ifBlank { "PLAYER" }
             val noteText = if (queuedAmount == 0L) {
@@ -678,9 +704,10 @@ class ArenaRepository(
             Result.failure(e)
         } catch (e: Exception) {
             val cleanTrx = TrxIdUtils.normalize(trxId)
+            val lockKey = TrxIdUtils.buildLockKey(cleanTrx, (amount ?: 0L).coerceAtLeast(0L))
             val alreadyLocked = try {
                 TrxIdUtils.isValidFormat(cleanTrx) &&
-                    db.collection("usedTrxIds").document(cleanTrx).get().await().exists()
+                    db.collection("usedTrxIds").document(lockKey).get().await().exists()
             } catch (_: Exception) {
                 false
             }
@@ -1050,11 +1077,13 @@ class ArenaRepository(
             if (request.parsedType == TxType.DEPOSIT) {
                 val cleanTrx = TrxIdUtils.normalize(request.reference)
                 if (TrxIdUtils.isValidFormat(cleanTrx)) {
-                    val usedRef = db.collection("usedTrxIds").document(cleanTrx)
+                    val lockKey = TrxIdUtils.buildLockKey(cleanTrx, finalAmount)
+                    val usedRef = db.collection("usedTrxIds").document(lockKey)
                     val usedSnap = usedRef.get().await()
                     if (usedSnap.exists()) {
                         val lockedBy = usedSnap.getString("userId").orEmpty()
-                        if (lockedBy.isNotBlank() && lockedBy != request.userId) {
+                        val alreadyApprovedSame = (request.amount == finalAmount && lockedBy == request.userId)
+                        if (!alreadyApprovedSame && lockedBy.isNotBlank()) {
                             return Result.failure(IllegalStateException(TrxIdUtils.DUPLICATE_ERROR_BN))
                         }
                     } else {
@@ -1188,7 +1217,8 @@ class ArenaRepository(
                 "Enter a valid Transaction ID (6–24 chars)."
             }
             require(amount in 50L..50000L) { "পরিমাণ সর্বনিম্ন ৳৫০ থেকে ৳৫০,০০০ হতে হবে।" }
-            if (db.collection("usedTrxIds").document(cleanTrx).get().await().exists()) {
+            val lockKey = TrxIdUtils.buildLockKey(cleanTrx, amount)
+            if (db.collection("usedTrxIds").document(lockKey).get().await().exists()) {
                 return Result.failure(IllegalStateException(TrxIdUtils.DUPLICATE_ERROR_BN))
             }
             val ref = db.collection("incomingPayments").document(cleanTrx)

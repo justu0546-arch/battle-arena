@@ -14,7 +14,11 @@ object TrxIdUtils {
     fun isValidFormat(cleanTrx: String): Boolean =
         cleanTrx.length in 6..24 && cleanTrx.toSet().size >= 3
 
-    const val DUPLICATE_ERROR_BN = "এই ট্রানজ্যাকশন আইডি ইতিমধ্যে ব্যবহার হয়েছে।"
+    /** Composite key blocks reusing the same TrxID for the same amount while allowing different amounts. */
+    fun buildLockKey(cleanTrx: String, amount: Long): String =
+        if (amount > 0L) "${cleanTrx}_${amount}" else cleanTrx
+
+    const val DUPLICATE_ERROR_BN = "এই অ্যামাউন্টে একই ট্রানজ্যাকশন আইডি ইতিমধ্যে ব্যবহার হয়েছে।"
 }
 
 data class PaymentVerificationRequest(

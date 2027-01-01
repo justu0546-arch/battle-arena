@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Battle Arena Gaming — গেম খেলে টাকা ইনকাম করুন | Free Fire &amp; eFootball টুর্নামেন্ট</title>
-  <meta name="description" content="Battle Arena (battlearenabd.xyz) — বাংলাদেশের অফিসিয়াল Free Fire ও eFootball টুর্নামেন্ট প্ল্যাটফর্ম। সরাসরি অ্যান্ড্রয়েড অ্যাপ ও ওয়েবসাইট লাইভ সিঙ্ক, বিকাশ/নগদে ডিপোজিট ও উইথড্র।" />
-  <meta property="og:title" content="Battle Arena Gaming — টুর্নামেন্ট ও রিয়েল আর্নিং প্ল্যাটফর্ম" />
-  <meta property="og:description" content="লাইভ টুর্নামেন্টে যোগ দিন, প্রতি কিল ও র‍্যাংকে পুরস্কার জিতুন এবং বিকাশ/নগদে ইনস্ট্যান্ট উইথড্র করুন।" />
+  <title>Battle Arena Gaming — Free Fire &amp; eFootball টুর্নামেন্ট</title>
+  <meta name="description" content="Battle Arena (battlearenabd.xyz) — বাংলাদেশের অফিসিয়াল Free Fire ও eFootball টুর্নামেন্ট প্ল্যাটফর্ম। অ্যান্ড্রয়েড অ্যাপ ও ওয়েবসাইট লাইভ সিঙ্ক, বিকাশ/নগদ/রকেট সাপোর্ট।" />
+  <meta property="og:title" content="Battle Arena Gaming — লাইভ টুর্নামেন্ট ও ওয়েব অ্যাপ" />
+  <meta property="og:description" content="লাইভ টুর্নামেন্টে যোগ দিন, প্রতি কিল ও র‍্যাংকে পুরস্কার জিতুন এবং বিকাশ/নগদে উইথড্র করুন।" />
   <meta property="og:url" content="https://battlearenabd.xyz" />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#030816" />
@@ -22,23 +22,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Russo+One&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 
-  <!-- Firebase Modular Compat SDK for 100% Real-time Firestore Sync with Android App -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-
   <style>
     :root {
       --bg-deep: #030816;
       --bg-mid: #08132b;
       --surface: #0d1f45;
       --surface-variant: #132757;
-      --card: rgba(13, 31, 69, 0.85);
-      --card-border: rgba(30, 64, 138, 0.7);
+      --card: rgba(13, 31, 69, 0.88);
+      --card-border: rgba(30, 64, 138, 0.72);
       --orange: #ff5a1f;
       --orange-glow: rgba(255, 90, 31, 0.4);
       --cyan: #00e5ff;
-      --cyan-glow: rgba(0, 229, 255, 0.3);
+      --cyan-glow: rgba(0, 229, 255, 0.28);
       --gold: #ffc93c;
       --green: #00e676;
       --red: #ff3d5a;
@@ -47,7 +42,7 @@
       --rocket: #8c3494;
       --text: #f8fafc;
       --text-muted: #93afda;
-      --bottom-bar-bg: rgba(3, 8, 22, 0.95);
+      --bottom-bar-bg: rgba(3, 8, 22, 0.96);
       --app-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 35px rgba(0, 229, 255, 0.12);
     }
 
@@ -56,11 +51,11 @@
       --bg-mid: #e2e8f0;
       --surface: #ffffff;
       --surface-variant: #f1f5f9;
-      --card: rgba(255, 255, 255, 0.95);
-      --card-border: rgba(203, 213, 225, 0.9);
+      --card: rgba(255, 255, 255, 0.96);
+      --card-border: rgba(203, 213, 225, 0.95);
       --text: #0f172a;
       --text-muted: #475569;
-      --bottom-bar-bg: rgba(255, 255, 255, 0.96);
+      --bottom-bar-bg: rgba(255, 255, 255, 0.98);
       --app-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
     }
 
@@ -71,1003 +66,501 @@
       background: var(--bg-deep);
       color: var(--text);
       overflow-x: hidden;
-      user-select: none;
     }
 
-    /* Ambient cyber backdrop */
     .cyber-bg {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
       background:
         radial-gradient(circle at 15% 10%, rgba(0, 229, 255, 0.08), transparent 35%),
         radial-gradient(circle at 85% 20%, rgba(255, 90, 31, 0.1), transparent 38%),
-        radial-gradient(circle at 50% 90%, rgba(37, 99, 235, 0.12), transparent 45%),
         linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-mid) 50%, var(--bg-deep) 100%);
     }
 
-    .cyber-grid {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 0;
-      background-image:
-        linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
-      background-size: 36px 36px;
-      opacity: 0.8;
-    }
-
     .app-shell-wrapper {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 0;
+      position: relative; z-index: 1; width: 100%; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center;
     }
 
     .app-container {
-      width: 100%;
-      max-width: 480px;
-      min-height: 100vh;
-      background: var(--bg-deep);
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      box-shadow: var(--app-shadow);
-      overflow: hidden;
+      width: 100%; max-width: 480px; min-height: 100vh;
+      background: var(--bg-deep); display: flex; flex-direction: column;
+      position: relative; box-shadow: var(--app-shadow);
     }
 
     @media (min-width: 520px) {
-      .app-shell-wrapper { padding: 16px 12px; }
+      .app-shell-wrapper { padding: 14px 12px; }
       .app-container {
-        min-height: calc(100vh - 32px);
-        max-height: 94vh;
-        border-radius: 28px;
-        border: 1.5px solid var(--card-border);
+        min-height: calc(100vh - 28px); max-height: 94vh;
+        border-radius: 26px; border: 1.5px solid var(--card-border);
+        overflow: hidden;
       }
     }
 
-    /* Universal Download / Install Banner */
+    /* Unified Sticky Top Group (prevents header overlap on narrow phones) */
+    .sticky-top-group {
+      position: sticky; top: 0; z-index: 30; width: 100%;
+    }
+
     .pwa-top-bar {
       background: linear-gradient(90deg, #ff5a1f, #ff7a45);
-      color: #fff;
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.74rem;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      color: #fff; padding: 6px 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; font-size: 0.72rem; flex-wrap: nowrap;
     }
     .pwa-top-bar .info {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 700;
+      display: flex; align-items: center; gap: 5px; font-weight: 700;
+      min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .pwa-actions { display: flex; align-items: center; gap: 6px; }
-    .btn-top-pwa {
-      background: #030816;
-      color: var(--cyan);
-      border: 1px solid var(--cyan);
-      padding: 4px 9px;
-      border-radius: 8px;
-      font-size: 0.72rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      text-decoration: none;
-      transition: all 0.15s ease;
+    .pwa-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .btn-top-pwa, .btn-top-apk {
+      padding: 4px 8px; border-radius: 7px; font-size: 0.7rem; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+      text-decoration: none; white-space: nowrap; border: none;
     }
-    .btn-top-pwa:hover { background: var(--cyan); color: #030816; }
-    .btn-top-apk {
-      background: #fff;
-      color: #ff5a1f;
-      border: none;
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-size: 0.72rem;
-      font-weight: 800;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.15s ease;
-    }
-    .btn-top-apk:hover { transform: scale(1.03); }
+    .btn-top-pwa { background: #030816; color: var(--cyan); border: 1px solid var(--cyan); }
+    .btn-top-apk { background: #fff; color: #ff5a1f; }
 
-    /* App Header */
     .app-header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--card-border);
-      padding: 10px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      position: sticky;
-      top: 36px;
-      z-index: 25;
-      backdrop-filter: blur(10px);
+      background: var(--surface); border-bottom: 1px solid var(--card-border);
+      padding: 9px 12px; display: flex; align-items: center;
+      justify-content: space-between; gap: 6px;
     }
     .header-brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      text-decoration: none;
+      display: flex; align-items: center; gap: 7px; text-decoration: none; flex-shrink: 0;
     }
     .brand-crest {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+      width: 32px; height: 32px; border-radius: 9px;
       background: linear-gradient(135deg, #0a1f4b, #041028);
-      border: 1.5px solid var(--cyan);
-      display: grid;
-      place-items: center;
-      box-shadow: 0 0 12px var(--cyan-glow);
+      border: 1.5px solid var(--cyan); display: grid; place-items: center;
+      box-shadow: 0 0 10px var(--cyan-glow);
     }
     .brand-title {
-      font-family: "Russo One", sans-serif;
-      font-size: 1.05rem;
-      line-height: 1;
-      letter-spacing: 0.04em;
+      font-family: "Russo One", sans-serif; font-size: 0.96rem; line-height: 1;
+      letter-spacing: 0.03em; white-space: nowrap;
     }
     .brand-title span:first-child { color: var(--text); }
-    .brand-title span:last-child { color: var(--cyan); margin-left: 4px; font-size: 0.85rem; }
+    .brand-title span:last-child { color: var(--cyan); margin-left: 3px; font-size: 0.8rem; }
 
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Cloud Sync Indicator */
-    .live-sync-pill {
-      background: rgba(0, 230, 118, 0.12);
-      border: 1px solid rgba(0, 230, 118, 0.4);
-      color: var(--green);
-      padding: 4px 8px;
-      border-radius: 20px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      cursor: pointer;
-    }
-    .sync-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 8px var(--green);
-      animation: pulseDot 2s infinite ease-in-out;
-    }
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
-    }
-
-    /* Admin Button in Header */
-    .btn-admin-header {
-      background: linear-gradient(135deg, rgba(255, 90, 31, 0.25), rgba(255, 201, 60, 0.2));
-      border: 1px solid var(--orange);
-      color: var(--orange);
-      padding: 4px 8px;
-      border-radius: 8px;
-      font-size: 0.7rem;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.15s;
-    }
-    .btn-admin-header:hover { background: var(--orange); color: #fff; }
-
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .wallet-chip {
-      background: rgba(255, 201, 60, 0.12);
-      border: 1px solid rgba(255, 201, 60, 0.4);
-      color: var(--gold);
-      padding: 5px 10px;
-      border-radius: 20px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      cursor: pointer;
-      font-family: "JetBrains Mono", monospace;
+      background: rgba(255, 201, 60, 0.12); border: 1px solid rgba(255, 201, 60, 0.45);
+      color: var(--gold); padding: 5px 9px; border-radius: 18px;
+      font-size: 0.76rem; font-weight: 700; display: flex; align-items: center;
+      gap: 4px; cursor: pointer; font-family: "JetBrains Mono", monospace;
     }
-    .wallet-chip svg { width: 14px; height: 14px; fill: var(--gold); }
-
+    .wallet-chip svg { width: 13px; height: 13px; fill: var(--gold); }
     .icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--surface-variant);
-      border: 1px solid var(--card-border);
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--surface-variant); border: 1px solid var(--card-border);
+      color: var(--text); display: grid; place-items: center; cursor: pointer;
     }
-    .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .icon-btn svg { width: 17px; height: 17px; fill: currentColor; }
 
-    /* App Body & Tabs */
     .app-content {
-      flex: 1;
-      padding: 12px 14px 88px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
+      flex: 1; padding: 12px 12px 84px; overflow-y: auto; -webkit-overflow-scrolling: touch;
     }
     .tab-view { display: none; }
     .tab-view.active { display: block; animation: fadeIn 0.2s ease; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .sync-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 6px 10px; border-radius: 10px; margin-bottom: 10px;
+      background: rgba(0, 230, 118, 0.08); border: 1px solid rgba(0, 230, 118, 0.3);
+      font-size: 0.72rem;
+    }
+    .sync-left { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--green); }
+    .sync-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px var(--green); flex-shrink: 0;
+    }
+    .sync-dot.offline { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    .btn-mini-auth {
+      background: rgba(0, 229, 255, 0.14); color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.4); border-radius: 7px;
+      padding: 3px 9px; font-size: 0.7rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-admin-chip {
+      background: rgba(255, 90, 31, 0.18); color: var(--orange);
+      border: 1px solid var(--orange); border-radius: 7px;
+      padding: 3px 9px; font-size: 0.7rem; font-weight: 800; cursor: pointer;
+      display: none;
     }
 
-    /* Live Notice Ticker */
     .notice-marquee {
-      background: rgba(0, 229, 255, 0.08);
-      border: 1px solid rgba(0, 229, 255, 0.25);
-      border-radius: 12px;
-      padding: 7px 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      overflow: hidden;
-      font-size: 0.78rem;
+      background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25);
+      border-radius: 11px; padding: 7px 10px; display: flex; align-items: center;
+      gap: 8px; margin-bottom: 12px; font-size: 0.78rem;
     }
     .notice-badge {
-      background: var(--cyan);
-      color: #030816;
-      font-weight: 800;
-      font-size: 0.65rem;
-      padding: 2px 6px;
-      border-radius: 6px;
-      white-space: nowrap;
+      background: var(--cyan); color: #030816; font-weight: 800;
+      font-size: 0.65rem; padding: 2px 6px; border-radius: 5px; flex-shrink: 0;
     }
-    .notice-text {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      color: var(--text);
-      font-weight: 500;
-    }
+    .notice-text { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* APK Download Hero Card */
     .apk-hero-card {
-      background: linear-gradient(135deg, rgba(13, 31, 69, 0.95), rgba(8, 19, 43, 0.95));
-      border: 1.5px solid var(--orange);
-      box-shadow: 0 0 20px rgba(255, 90, 31, 0.2);
-      border-radius: 18px;
-      padding: 14px;
-      margin-bottom: 14px;
-      position: relative;
-      overflow: hidden;
+      background: linear-gradient(135deg, rgba(13, 31, 69, 0.96), rgba(8, 19, 43, 0.96));
+      border: 1.5px solid var(--orange); border-radius: 16px;
+      padding: 13px; margin-bottom: 12px;
     }
-    .apk-hero-card::after {
-      content: "";
-      position: absolute;
-      top: -30px;
-      right: -30px;
-      width: 100px;
-      height: 100px;
-      background: radial-gradient(circle, var(--orange-glow), transparent 70%);
-      pointer-events: none;
-    }
-    .apk-hero-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-    .apk-hero-title {
-      font-family: "Chakra Petch", sans-serif;
-      font-size: 1.05rem;
-      color: #fff;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    body.light-theme .apk-hero-card { background: linear-gradient(135deg, #fff4ee, #ffffff); }
+    .apk-hero-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px; }
+    .apk-hero-title { font-family: "Chakra Petch", sans-serif; font-size: 1rem; font-weight: 700; }
     .apk-hero-badge {
-      background: rgba(0, 230, 118, 0.15);
-      border: 1px solid var(--green);
-      color: var(--green);
-      font-size: 0.65rem;
-      font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 6px;
+      background: rgba(0, 230, 118, 0.14); border: 1px solid var(--green);
+      color: var(--green); font-size: 0.64rem; font-weight: 800;
+      padding: 2px 6px; border-radius: 6px; white-space: nowrap;
     }
-    .apk-hero-desc {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      line-height: 1.5;
-      margin-bottom: 12px;
-    }
-    .apk-hero-btns {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .apk-hero-desc { font-size: 0.77rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 10px; }
+    .apk-hero-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn-apk-main {
-      flex: 1;
-      min-width: 160px;
-      background: linear-gradient(135deg, #ff5a1f, #ff7a45);
-      color: #fff;
-      border: none;
-      padding: 10px 14px;
-      border-radius: 12px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      flex: 1; min-width: 155px; background: linear-gradient(135deg, #ff5a1f, #ff7a45);
+      color: #fff; border: none; padding: 10px 12px; border-radius: 11px;
+      font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
       text-decoration: none;
-      box-shadow: 0 4px 15px rgba(255, 90, 31, 0.35);
-      transition: all 0.15s ease;
     }
-    .btn-apk-main:hover { transform: translateY(-1px); }
     .btn-pwa-sec {
-      background: rgba(0, 229, 255, 0.1);
-      color: var(--cyan);
-      border: 1px solid var(--cyan);
-      padding: 10px 14px;
-      border-radius: 12px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      text-decoration: none;
+      flex: 1; min-width: 135px; background: rgba(0, 229, 255, 0.12);
+      color: var(--cyan); border: 1px solid var(--cyan); padding: 10px 12px;
+      border-radius: 11px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
     }
 
-    /* Common Card Styling */
     .arena-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-      backdrop-filter: blur(12px);
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 15px; padding: 13px; margin-bottom: 11px;
     }
-
-    /* Balance Hero Banner */
     .balance-card {
       background: linear-gradient(135deg, #0d214d, #081736);
       border: 1px solid rgba(0, 229, 255, 0.35);
-      box-shadow: 0 10px 25px rgba(0, 229, 255, 0.08);
-      border-radius: 18px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
+      border-radius: 16px; padding: 13px 14px; margin-bottom: 12px; color: #fff;
     }
-    .balance-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-    .bal-block .lbl { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 2px; }
+    .balance-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .bal-block .lbl { font-size: 0.72rem; color: #a7c0e8; }
     .bal-block .val { font-size: 1.25rem; font-weight: 800; font-family: "JetBrains Mono", monospace; }
-    .balance-actions {
-      display: flex;
-      gap: 8px;
-    }
+    .balance-actions { display: flex; gap: 7px; }
     .btn-quick-act {
-      flex: 1;
-      padding: 8px;
-      border-radius: 10px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      border: none;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: all 0.15s ease;
+      flex: 1; padding: 8px 6px; border-radius: 9px; font-size: 0.76rem; font-weight: 700;
+      border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
     }
     .btn-quick-act.add { background: var(--green); color: #030816; }
     .btn-quick-act.withdraw { background: var(--gold); color: #030816; }
-    .btn-quick-act.admin { background: var(--orange); color: #fff; }
 
-    /* Category Filter Pills */
     .filter-scroll {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 12px;
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
       scrollbar-width: none;
     }
     .filter-scroll::-webkit-scrollbar { display: none; }
     .filter-chip {
-      background: var(--surface);
-      border: 1px solid var(--card-border);
-      color: var(--text-muted);
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: all 0.15s ease;
+      background: var(--surface); border: 1px solid var(--card-border);
+      color: var(--text-muted); padding: 6px 12px; border-radius: 18px;
+      font-size: 0.74rem; font-weight: 600; white-space: nowrap; cursor: pointer;
     }
-    .filter-chip.active {
-      background: var(--cyan);
-      color: #030816;
-      border-color: var(--cyan);
-      font-weight: 800;
-    }
+    .filter-chip.active { background: var(--cyan); color: #030816; border-color: var(--cyan); font-weight: 800; }
 
-    /* Match Tournament Card */
     .match-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 12px;
-      margin-bottom: 12px;
-      transition: all 0.2s ease;
-      cursor: pointer;
-      position: relative;
-      overflow: hidden;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 15px; padding: 12px; margin-bottom: 10px; cursor: pointer;
     }
-    .match-card:hover {
-      border-color: var(--cyan);
-      box-shadow: 0 4px 20px rgba(0, 229, 255, 0.15);
-    }
-    .match-card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 8px;
-    }
-    .match-badge-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .match-card:hover { border-color: var(--cyan); }
+    .match-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
+    .match-badge-row { display: flex; align-items: center; gap: 5px; }
     .badge-mode {
-      background: rgba(0, 229, 255, 0.15);
-      border: 1px solid var(--cyan);
-      color: var(--cyan);
-      font-size: 0.65rem;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 6px;
-      letter-spacing: 0.05em;
+      background: rgba(0, 229, 255, 0.14); border: 1px solid var(--cyan);
+      color: var(--cyan); font-size: 0.64rem; font-weight: 800; padding: 2px 6px; border-radius: 5px;
     }
-    .badge-status {
-      font-size: 0.65rem;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 6px;
-    }
+    .badge-status { font-size: 0.64rem; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
     .badge-status.open { background: rgba(0, 230, 118, 0.15); color: var(--green); border: 1px solid var(--green); }
     .badge-status.playing { background: rgba(255, 201, 60, 0.15); color: var(--gold); border: 1px solid var(--gold); }
     .badge-status.completed { background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid #94a3b8; }
-    .match-title {
-      font-family: "Chakra Petch", sans-serif;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #fff;
-      margin-bottom: 2px;
-    }
-    .match-sub {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      margin-bottom: 10px;
-    }
+    .match-title { font-family: "Chakra Petch", sans-serif; font-size: 0.94rem; font-weight: 700; margin-bottom: 2px; }
+    .match-sub { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px; }
 
-    /* Match Metrics Grid */
     .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: rgba(3, 8, 22, 0.55);
-      border: 1px solid rgba(30, 64, 138, 0.4);
-      border-radius: 10px;
-      padding: 8px 10px;
-      margin-bottom: 10px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: rgba(3, 8, 22, 0.45); border: 1px solid rgba(30, 64, 138, 0.35);
+      border-radius: 10px; padding: 8px; margin-bottom: 8px;
     }
+    body.light-theme .metrics-grid { background: #f1f5f9; border-color: #cbd5e1; }
     .metric-col { text-align: center; }
     .metric-col .m-lbl { font-size: 0.65rem; color: var(--text-muted); }
     .metric-col .m-val { font-size: 0.85rem; font-weight: 800; font-family: "JetBrains Mono", monospace; }
 
-    /* Slots Progress */
-    .slots-progress-bar {
-      height: 6px;
-      border-radius: 3px;
-      background: rgba(255, 255, 255, 0.1);
-      overflow: hidden;
-      margin-bottom: 6px;
-    }
-    .slots-progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--cyan), var(--orange));
-      transition: width 0.3s ease;
-    }
-    .slots-meta {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.7rem;
-      color: var(--text-muted);
-    }
+    .slots-progress-bar { height: 6px; border-radius: 3px; background: rgba(148, 163, 184, 0.25); overflow: hidden; margin-bottom: 5px; }
+    .slots-progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--orange)); }
+    .slots-meta { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); }
 
-    /* Warning Banners */
     .slot-warning-banner {
-      background: rgba(255, 61, 90, 0.12);
-      border: 1px solid var(--red);
-      color: #ff8597;
-      padding: 7px 10px;
-      border-radius: 10px;
-      font-size: 0.72rem;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 10px;
-      font-weight: 600;
+      background: rgba(255, 61, 90, 0.12); border: 1px solid var(--red); color: #ff8597;
+      padding: 7px 10px; border-radius: 10px; font-size: 0.72rem;
+      display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-weight: 600;
     }
+    body.light-theme .slot-warning-banner { color: #b91c1c; }
 
-    /* Bottom Navigation Bar */
     .bottom-nav {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 64px;
-      background: var(--bottom-bar-bg);
-      border-top: 1px solid var(--card-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      z-index: 20;
-      backdrop-filter: blur(16px);
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px; height: 62px;
+      background: var(--bottom-bar-bg); border-top: 1px solid var(--card-border);
+      display: flex; align-items: center; justify-content: space-around;
+      z-index: 25; backdrop-filter: blur(14px);
+    }
+    @media (min-width: 520px) {
+      .bottom-nav { position: absolute; left: 0; transform: none; max-width: none; }
     }
     .nav-tab-item {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      font-size: 0.68rem;
-      font-weight: 600;
-      cursor: pointer;
-      width: 20%;
-      height: 100%;
-      transition: all 0.15s ease;
+      background: none; border: none; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 0.68rem; font-weight: 600; cursor: pointer; width: 20%; height: 100%;
     }
     .nav-tab-item svg { width: 20px; height: 20px; fill: currentColor; }
-    .nav-tab-item.active {
-      color: var(--cyan);
-      font-weight: 800;
-    }
-    .nav-tab-item.active svg { fill: var(--cyan); filter: drop-shadow(0 0 6px var(--cyan-glow)); }
+    .nav-tab-item.active { color: var(--cyan); font-weight: 800; }
 
-    /* Modals & Dialogs */
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.85);
-      backdrop-filter: blur(8px);
-      z-index: 999;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(6px); z-index: 999; display: none;
+      align-items: center; justify-content: center; padding: 14px;
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
-      width: 100%;
-      max-width: 440px;
-      background: #08132b;
-      border: 1.5px solid var(--card-border);
-      border-radius: 20px;
-      padding: 18px;
-      max-height: 85vh;
-      overflow-y: auto;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
-      position: relative;
+      width: 100%; max-width: 440px; background: #08132b; color: #f8fafc;
+      border: 1.5px solid var(--card-border); border-radius: 18px;
+      padding: 16px; max-height: 86vh; overflow-y: auto;
     }
+    .admin-panel-modal { max-width: 640px; }
     .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.1);
     }
     .modal-close {
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: 1.2rem;
-      cursor: pointer;
-      width: 32px;
-      height: 32px;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
+      background: none; border: none; color: #93afda; font-size: 1.2rem;
+      cursor: pointer; width: 34px; height: 34px; border-radius: 50%;
     }
-    .modal-close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-    /* Admin Control Panel Styles */
-    .admin-panel-modal {
-      width: 100%;
-      max-width: 680px !important;
-    }
     .admin-tabs-nav {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 8px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
     }
     .admin-tab-btn {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--card-border);
-      color: var(--text-muted);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      white-space: nowrap;
-      cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--card-border);
+      color: #93afda; padding: 6px 11px; border-radius: 8px;
+      font-size: 0.74rem; font-weight: 700; white-space: nowrap; cursor: pointer;
     }
-    .admin-tab-btn.active {
-      background: var(--orange);
-      color: #fff;
-      border-color: var(--orange);
-    }
-    .admin-form-group {
-      margin-bottom: 10px;
-    }
-    .admin-form-group label {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-      font-weight: 600;
-    }
+    .admin-tab-btn.active { background: var(--orange); color: #fff; border-color: var(--orange); }
+    .admin-form-group { margin-bottom: 9px; }
+    .admin-form-group label { display: block; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 3px; font-weight: 600; }
     .admin-input, .admin-select {
-      width: 100%;
-      background: rgba(3, 8, 22, 0.7);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      color: #fff;
-      font-size: 0.82rem;
-      font-family: inherit;
+      width: 100%; background: rgba(3, 8, 22, 0.75); border: 1px solid var(--card-border);
+      border-radius: 8px; padding: 8px 10px; color: #fff; font-size: 0.82rem; font-family: inherit;
     }
-    .admin-input:focus, .admin-select:focus {
-      outline: none;
-      border-color: var(--cyan);
+    body.light-theme .app-content .admin-input, body.light-theme .app-content .admin-select {
+      background: #fff; color: #0f172a;
     }
-    .admin-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .admin-grid-3 {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-    }
+    .admin-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .admin-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 
-    /* Buttons */
     .btn-primary {
-      width: 100%;
-      background: linear-gradient(135deg, #ff5a1f, #ff7a45);
-      color: #fff;
-      border: none;
-      padding: 12px;
-      border-radius: 12px;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      box-shadow: 0 4px 15px rgba(255, 90, 31, 0.35);
-      transition: all 0.15s ease;
+      width: 100%; background: linear-gradient(135deg, #ff5a1f, #ff7a45);
+      color: #fff; border: none; padding: 11px; border-radius: 11px;
+      font-size: 0.88rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
     }
-    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    /* Toast */
-    .toast-pill {
-      position: fixed;
-      bottom: 74px;
-      left: 50%;
-      transform: translateX(-50%) translateY(100px);
-      background: #0f2759;
-      border: 1.5px solid var(--cyan);
-      color: #fff;
-      padding: 9px 18px;
-      border-radius: 30px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 15px var(--cyan-glow);
-      z-index: 9999;
-      pointer-events: none;
-      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-      white-space: nowrap;
+    .pay-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border-radius: 8px; gap: 8px;
     }
-    .toast-pill.show { transform: translateX(-50%) translateY(0); }
-
-    /* Profile List */
     .profile-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 11px 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-      cursor: pointer;
-      font-size: 0.82rem;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      cursor: pointer; font-size: 0.82rem;
     }
     .profile-item:last-child { border-bottom: none; }
+
+    .empty-state { text-align: center; padding: 20px 12px; color: var(--text-muted); font-size: 0.8rem; }
+
+    .toast-pill {
+      position: fixed; bottom: 72px; left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #0f2759; border: 1.5px solid var(--cyan); color: #fff;
+      padding: 9px 16px; border-radius: 26px; font-size: 0.78rem; font-weight: 600;
+      z-index: 9999; pointer-events: none; transition: transform 0.22s ease;
+      max-width: 92vw; text-align: center;
+    }
+    .toast-pill.show { transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
   <div class="cyber-bg"></div>
-  <div class="cyber-grid"></div>
 
   <div class="app-shell-wrapper">
     <div class="app-container">
 
-      <!-- Top Universal APK & PWA Bar -->
-      <div class="pwa-top-bar">
-        <div class="info">
-          <span>⚡ BATTLE ARENA OFFICIAL</span>
-          <span style="font-size: 0.65rem; background: rgba(0,0,0,0.3); padding: 2px 5px; border-radius: 4px;">v2.4 LIVE</span>
+      <!-- Unified Sticky Top Header -->
+      <div class="sticky-top-group">
+        <div class="pwa-top-bar">
+          <div class="info">⚡ BATTLE ARENA</div>
+          <div class="pwa-actions">
+            <button class="btn-top-pwa" id="topPwaInstallBtn" type="button">⚡ ইনস্টল (PWA)</button>
+            <a class="btn-top-apk" id="topApkLink" href="./battle-arena.apk" download="battle-arena.apk">⬇️ APK</a>
+          </div>
         </div>
-        <div class="pwa-actions">
-          <button class="btn-top-pwa" id="topPwaInstallBtn" onclick="triggerPwaInstall()">
-            ⚡ ইনস্টল (PWA)
-          </button>
-          <a class="btn-top-apk" href="./battle-arena.apk" download="battle-arena.apk" onclick="downloadApk()">
-            ⬇️ মূল APK
+
+        <header class="app-header">
+          <a href="#home" class="header-brand" id="brandLink">
+            <div class="brand-crest">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#00e5ff" stroke-width="2">
+                <polygon points="12 2 2 7 12 22 22 7 12 2"></polygon>
+              </svg>
+            </div>
+            <div class="brand-title"><span>BATTLE</span><span>ARENA</span></div>
           </a>
-        </div>
+
+          <div class="header-actions">
+            <div class="wallet-chip" id="headerWalletChip" role="button" tabindex="0">
+              <svg viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+              <span id="headerBalVal">৳0</span>
+            </div>
+            <button class="icon-btn" id="themeToggleBtn" type="button" title="থিম পরিবর্তন">🌙</button>
+            <button class="icon-btn" id="notifBtn" type="button" title="নোটিফিকেশন">
+              <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            </button>
+          </div>
+        </header>
       </div>
 
-      <!-- Main App Header (Exact Match with Android App) -->
-      <header class="app-header">
-        <a href="#" class="header-brand" onclick="switchTab(0)">
-          <div class="brand-crest">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#00e5ff" stroke-width="2">
-              <polygon points="12 2 2 7 12 22 22 7 12 2"></polygon>
-            </svg>
-          </div>
-          <div class="brand-title">
-            <span>BATTLE</span><span>ARENA</span>
-          </div>
-        </a>
-
-        <div class="header-actions">
-          <!-- Real-time Sync Indicator -->
-          <div class="live-sync-pill" id="cloudSyncIndicator" onclick="openAuthModal()" title="Firestore রিয়েল-টাইম ক্লাউড সিঙ্ক চালু">
-            <span class="sync-dot"></span>
-            <span id="syncText">ফায়ারস্টোর সিঙ্ক</span>
-          </div>
-
-          <!-- Admin Quick Access Button -->
-          <button class="btn-admin-header" id="headerAdminBtn" onclick="openAdminModal()">
-            🛡️ অ্যাডমিন
-          </button>
-
-          <!-- Interactive Wallet Balance Chip -->
-          <div class="wallet-chip" onclick="switchTab(2)">
-            <svg viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
-            <span id="headerBalVal">৳৩৫০</span>
-          </div>
-
-          <!-- Theme Toggle -->
-          <button class="icon-btn" onclick="toggleTheme()" title="থিম পরিবর্তন">
-            <span id="themeIcon">🌙</span>
-          </button>
-
-          <!-- Notification Bell -->
-          <button class="icon-btn" onclick="openNotifModal()" title="নোটিফিকেশন">
-            <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-          </button>
-        </div>
-      </header>
-
-      <!-- App Content Body -->
       <main class="app-content">
+        <!-- Cloud Sync & Account Strip -->
+        <div class="sync-strip">
+          <div class="sync-left">
+            <span class="sync-dot offline" id="syncDot"></span>
+            <span id="syncText">ক্লাউড সিঙ্ক হচ্ছে…</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button class="btn-admin-chip" id="headerAdminBtn" type="button">🛡️ অ্যাডমিন</button>
+            <button class="btn-mini-auth" id="headerAuthBtn" type="button">লগ ইন</button>
+          </div>
+        </div>
 
-        <!-- ==================== TAB 0: HOME ==================== -->
+        <!-- TAB 0: HOME -->
         <section id="tabHome" class="tab-view active">
-          <!-- Marquee Notice -->
           <div class="notice-marquee">
             <span class="notice-badge">ঘোষণা</span>
-            <div class="notice-text" id="marqueeNotice">
-              🔥 আজকের মেগা টুর্নামেন্ট রাত ৮:০০ টায়! এন্ট্রি ফি মাত্র ৳২০, প্রতি কিল ৳১০। জয়েন করুন এখনই!
-            </div>
+            <div class="notice-text" id="marqueeNotice">লাইভ টুর্নামেন্ট ও রুম আপডেট এখানে দেখাবে।</div>
           </div>
 
-          <!-- APK Download Hero Banner -->
           <div class="apk-hero-card">
             <div class="apk-hero-head">
-              <div class="apk-hero-title">
-                <span>📱 অফিসিয়াল অ্যান্ড্রয়েড অ্যাপ</span>
-              </div>
+              <div class="apk-hero-title">📱 অফিসিয়াল অ্যান্ড্রয়েড অ্যাপ</div>
               <span class="apk-hero-badge">ভেরিফায়েড APK</span>
             </div>
             <p class="apk-hero-desc">
-              ওয়েবসাইট ও অ্যান্ড্রয়েড অ্যাপ একসাথে সম্পূর্ণ কানেক্টেড! অ্যাপে প্লেয়ার জয়েন করলে ক্রোমে দেখাবে এবং ক্রোমে জয়েন করলে অ্যাপসে দেখাবে।
+              একই Firestore ক্লাউড ডাটাবেজে অ্যাপ ও ক্রোম ওয়েবসাইট ১০০% লাইভ কানেক্টেড। অ্যাপে জয়েন করলে ক্রোমে ও ক্রোমে জয়েন করলে অ্যাপে সাথে সাথে আপডেট হয়।
             </p>
             <div class="apk-hero-btns">
-              <a class="btn-apk-main" href="./battle-arena.apk" download="battle-arena.apk" onclick="downloadApk()">
-                ⬇️ মূল APK ডাউনলোড (৩২ MB)
-              </a>
-              <button class="btn-pwa-sec" onclick="triggerPwaInstall()">
-                ⚡ ইনস্টল PWA (জিরো ওয়ার্নিং)
-              </button>
+              <a class="btn-apk-main" id="heroApkLink" href="./battle-arena.apk" download="battle-arena.apk">⬇️ মূল APK ডাউনলোড</a>
+              <button class="btn-pwa-sec" id="heroPwaBtn" type="button">⚡ ইনস্টল PWA</button>
             </div>
           </div>
 
-          <!-- Balance Hero Card -->
           <div class="balance-card">
             <div class="balance-row">
               <div class="bal-block">
                 <div class="lbl">ডিপোজিট ব্যালেন্স</div>
-                <div class="val" style="color: var(--cyan);" id="homeDepBal">৳১০০</div>
+                <div class="val" style="color: var(--cyan);" id="homeDepBal">৳0</div>
               </div>
               <div class="bal-block" style="text-align: right;">
-                <div class="lbl">উইনিং ব্যালেন্স (তোলা যাবে)</div>
-                <div class="val" style="color: var(--gold);" id="homeWinBal">৳২৫০</div>
+                <div class="lbl">উইনিং ব্যালেন্স</div>
+                <div class="val" style="color: var(--gold);" id="homeWinBal">৳0</div>
               </div>
             </div>
             <div class="balance-actions">
-              <button class="btn-quick-act add" onclick="switchTab(2, 'deposit')">
-                ➕ টাকা অ্যাড
-              </button>
-              <button class="btn-quick-act withdraw" onclick="switchTab(2, 'withdraw')">
-                💸 টাকা তোলো
-              </button>
-              <button class="btn-quick-act admin" onclick="openAdminModal()">
-                🛡️ কন্ট্রোল প্যানেল
-              </button>
+              <button class="btn-quick-act add" id="quickAddBtn" type="button">➕ টাকা অ্যাড</button>
+              <button class="btn-quick-act withdraw" id="quickWithdrawBtn" type="button">💸 টাকা তোলো</button>
             </div>
           </div>
 
-          <!-- Live Tournament Marquee Header -->
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <strong style="font-size: 0.95rem; color: #fff;">🔥 লাইভ টুর্নামেন্ট</strong>
-            <span style="font-size: 0.75rem; color: var(--cyan); cursor: pointer;" onclick="switchTab(1)">সব দেখুন ›</span>
+            <strong style="font-size: 0.94rem;">🔥 লাইভ টুর্নামেন্ট</strong>
+            <span id="seeAllMatchesBtn" style="font-size: 0.74rem; color: var(--cyan); cursor: pointer;">সব দেখুন ›</span>
           </div>
 
-          <!-- Category Chips -->
-          <div class="filter-scroll">
-            <button class="filter-chip active" onclick="filterHomeMatches('ALL', this)">সব ম্যাচ</button>
-            <button class="filter-chip" onclick="filterHomeMatches('FREE_FIRE', this)">Free Fire</button>
-            <button class="filter-chip" onclick="filterHomeMatches('EFOOTBALL', this)">eFootball</button>
+          <div class="filter-scroll" id="homeFilterBar">
+            <button class="filter-chip active" data-cat="ALL" type="button">সব ম্যাচ</button>
+            <button class="filter-chip" data-cat="FREE_FIRE" type="button">Free Fire</button>
+            <button class="filter-chip" data-cat="EFOOTBALL" type="button">eFootball</button>
           </div>
+          <div id="homeMatchesContainer"><div class="empty-state">লাইভ টুর্নামেন্ট লোড হচ্ছে…</div></div>
 
-          <!-- Match List (Home) -->
-          <div id="homeMatchesContainer"></div>
-
-          <!-- Recent Winners Ticker -->
-          <div class="arena-card" style="margin-top: 14px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <strong style="font-size: 0.85rem; color: #fff;">🏆 সাম্প্রতিক বিজয়ীগণ</strong>
-              <span style="font-size: 0.7rem; color: var(--green);">লাইভ আপডেট</span>
+          <div class="arena-card" style="margin-top: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <strong style="font-size: 0.85rem;">🏆 সাম্প্রতিক বিজয়ীগণ</strong>
+              <span style="font-size: 0.68rem; color: var(--green);">লাইভ</span>
             </div>
-            <div id="recentWinnersList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            <div id="recentWinnersList"><div class="empty-state" style="padding: 8px;">কোনো রিসেন্ট উইনার নেই।</div></div>
           </div>
         </section>
 
-        <!-- ==================== TAB 1: MATCHES ==================== -->
+        <!-- TAB 1: MATCHES -->
         <section id="tabMatches" class="tab-view">
           <div class="slot-warning-banner">
             <span>⚠️</span>
             <span>যে স্লটে জয়েন করেছেন ওই স্লটেই থাকবেন, নয়তো কিক মারা হবে।</span>
           </div>
-
-          <!-- Proof upload reminder banner -->
-          <div class="slot-warning-banner" style="background: rgba(0, 229, 255, 0.1); border-color: var(--cyan); color: #80f0ff;">
+          <div class="slot-warning-banner" style="background: rgba(0, 229, 255, 0.1); border-color: var(--cyan); color: var(--cyan);">
             <span>📸</span>
             <span>উইনিং দিতে দেরি হলে ম্যাচের স্ক্রিনশট আপলোড করবেন।</span>
           </div>
 
-          <!-- Category Chips -->
-          <div class="filter-scroll">
-            <button class="filter-chip active" onclick="filterCatalogMatches('ALL', this)">সব ক্যাটাগরি</button>
-            <button class="filter-chip" onclick="filterCatalogMatches('FREE_FIRE', this)">Free Fire</button>
-            <button class="filter-chip" onclick="filterCatalogMatches('EFOOTBALL', this)">eFootball</button>
+          <div class="filter-scroll" id="catalogFilterBar">
+            <button class="filter-chip active" data-cat="ALL" type="button">সব ক্যাটাগরি</button>
+            <button class="filter-chip" data-cat="FREE_FIRE" type="button">Free Fire</button>
+            <button class="filter-chip" data-cat="EFOOTBALL" type="button">eFootball</button>
           </div>
-
-          <!-- Matches Catalog Container -->
-          <div id="catalogMatchesContainer"></div>
+          <div id="catalogMatchesContainer"><div class="empty-state">লাইভ টুর্নামেন্ট লোড হচ্ছে…</div></div>
         </section>
 
-        <!-- ==================== TAB 2: WALLET ==================== -->
+        <!-- TAB 2: WALLET -->
         <section id="tabWallet" class="tab-view">
           <div class="balance-card">
-            <div class="balance-row">
+            <div class="balance-row" style="margin-bottom: 0;">
               <div class="bal-block">
                 <div class="lbl">ডিপোজিট ব্যালেন্স</div>
-                <div class="val" style="color: var(--cyan);" id="walletDepBal">৳১০০</div>
+                <div class="val" style="color: var(--cyan);" id="walletDepBal">৳0</div>
               </div>
               <div class="bal-block" style="text-align: right;">
                 <div class="lbl">উইনিং ব্যালেন্স</div>
-                <div class="val" style="color: var(--gold);" id="walletWinBal">৳২৫০</div>
+                <div class="val" style="color: var(--gold);" id="walletWinBal">৳0</div>
               </div>
             </div>
           </div>
 
-          <!-- Sub Tabs (Deposit / Withdraw) -->
-          <div style="display: flex; gap: 8px; margin-bottom: 14px;">
-            <button class="btn-primary" id="btnSubDeposit" onclick="setWalletSubTab('deposit')" style="flex: 1; padding: 10px; font-size: 0.82rem;">
-              ➕ ডিপোজিট (টাকা অ্যাড)
-            </button>
-            <button class="btn-primary" id="btnSubWithdraw" onclick="setWalletSubTab('withdraw')" style="flex: 1; padding: 10px; font-size: 0.82rem; background: var(--surface-variant); color: var(--text-muted); border: 1px solid var(--card-border); box-shadow: none;">
-              💸 টাকা তোলো (উইথড্র)
-            </button>
+          <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+            <button class="btn-primary" id="btnSubDeposit" type="button" style="flex: 1; padding: 9px; font-size: 0.8rem;">➕ ডিপোজিট</button>
+            <button class="btn-primary" id="btnSubWithdraw" type="button" style="flex: 1; padding: 9px; font-size: 0.8rem; background: var(--surface-variant); color: var(--text-muted); border: 1px solid var(--card-border);">💸 উইথড্র</button>
           </div>
 
-          <!-- Deposit Section -->
           <div id="walletDepositSection">
             <div class="arena-card" style="border-color: rgba(226, 19, 110, 0.4);">
-              <div style="font-size: 0.82rem; color: #fff; font-weight: 700; margin-bottom: 6px;">
-                বিকাশ / নগদ / রকেট সেন্ড মানি নম্বর (Personal):
-              </div>
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(226, 19, 110, 0.15); padding: 8px 10px; border-radius: 8px;">
-                  <div>
-                    <span style="font-size: 0.75rem; color: #ff85b6; font-weight: 700;">bKash:</span>
-                    <strong style="font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;" id="bkashNumVal">01886123456</strong>
-                  </div>
-                  <button onclick="copyNumber('01886123456')" style="background: var(--bkash); color: #fff; border: none; padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">কপি</button>
+              <div style="font-size: 0.8rem; font-weight: 700; margin-bottom: 8px;">Send Money নম্বর (অ্যাডমিন প্যানেল থেকে লাইভ):</div>
+              <div style="display: flex; flex-direction: column; gap: 7px;">
+                <div class="pay-row" style="background: rgba(226, 19, 110, 0.14);">
+                  <div><span style="font-size: 0.72rem; color: #ff85b6; font-weight: 700;">bKash: </span><strong style="font-family: 'JetBrains Mono', monospace; font-size: 0.88rem;" id="bkashNumVal">লোড হচ্ছে…</strong></div>
+                  <button type="button" class="copy-pay-btn" data-target="bkashNumVal" style="background: var(--bkash); color: #fff; border: none; padding: 5px 9px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">কপি</button>
                 </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(246, 146, 30, 0.15); padding: 8px 10px; border-radius: 8px;">
-                  <div>
-                    <span style="font-size: 0.75rem; color: #ffbb73; font-weight: 700;">Nagad:</span>
-                    <strong style="font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;" id="nagadNumVal">01712987654</strong>
-                  </div>
-                  <button onclick="copyNumber('01712987654')" style="background: var(--nagad); color: #fff; border: none; padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">কপি</button>
+                <div class="pay-row" style="background: rgba(246, 146, 30, 0.14);">
+                  <div><span style="font-size: 0.72rem; color: #ffbb73; font-weight: 700;">Nagad: </span><strong style="font-family: 'JetBrains Mono', monospace; font-size: 0.88rem;" id="nagadNumVal">লোড হচ্ছে…</strong></div>
+                  <button type="button" class="copy-pay-btn" data-target="nagadNumVal" style="background: var(--nagad); color: #fff; border: none; padding: 5px 9px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">কপি</button>
                 </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(140, 52, 148, 0.15); padding: 8px 10px; border-radius: 8px;">
-                  <div>
-                    <span style="font-size: 0.75rem; color: #d689df; font-weight: 700;">Rocket:</span>
-                    <strong style="font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;" id="rocketNumVal">019998887774</strong>
-                  </div>
-                  <button onclick="copyNumber('019998887774')" style="background: var(--rocket); color: #fff; border: none; padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">কপি</button>
+                <div class="pay-row" style="background: rgba(140, 52, 148, 0.14);">
+                  <div><span style="font-size: 0.72rem; color: #d689df; font-weight: 700;">Rocket: </span><strong style="font-family: 'JetBrains Mono', monospace; font-size: 0.88rem;" id="rocketNumVal">লোড হচ্ছে…</strong></div>
+                  <button type="button" class="copy-pay-btn" data-target="rocketNumVal" style="background: var(--rocket); color: #fff; border: none; padding: 5px 9px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">কপি</button>
                 </div>
               </div>
             </div>
 
-            <!-- Deposit Input Form -->
             <div class="arena-card">
-              <strong style="font-size: 0.85rem; color: #fff; display: block; margin-bottom: 8px;">টাকা পাঠানোর পর TrxID সাবমিট করুন:</strong>
+              <strong style="font-size: 0.84rem; display: block; margin-bottom: 8px;">টাকা পাঠানোর পর TrxID সাবমিট করুন:</strong>
               <div class="admin-form-group">
                 <label>পেমেন্ট মেথড</label>
                 <select class="admin-select" id="depProvider">
@@ -1078,22 +571,19 @@
               </div>
               <div class="admin-form-group">
                 <label>টাকার পরিমাণ (৳)</label>
-                <input type="number" class="admin-input" id="depAmount" placeholder="উদা: 50" min="20" />
+                <input type="number" class="admin-input" id="depAmount" placeholder="উদা: 100" min="50" />
               </div>
               <div class="admin-form-group">
                 <label>Transaction ID (TrxID)</label>
                 <input type="text" class="admin-input" id="depTrxId" placeholder="উদা: BLK89201XY" />
               </div>
-              <button class="btn-primary" onclick="handleDepositSubmit()">
-                ✅ ডিপোজিট রিকোয়েস্ট সাবমিট করুন
-              </button>
+              <button class="btn-primary" id="submitDepositBtn" type="button">✅ ডিপোজিট রিকোয়েস্ট পাঠান</button>
             </div>
           </div>
 
-          <!-- Withdraw Section -->
           <div id="walletWithdrawSection" style="display: none;">
             <div class="arena-card">
-              <strong style="font-size: 0.85rem; color: #fff; display: block; margin-bottom: 8px;">উইনিং টাকা তোলার ফর্ম:</strong>
+              <strong style="font-size: 0.84rem; display: block; margin-bottom: 8px;">উইনিং টাকা তোলার ফর্ম:</strong>
               <div class="admin-form-group">
                 <label>পেমেন্ট মেথড</label>
                 <select class="admin-select" id="wthProvider">
@@ -1110,1535 +600,992 @@
                 <label>মোবাইল নাম্বার</label>
                 <input type="tel" class="admin-input" id="wthNumber" placeholder="01XXXXXXXXX" />
               </div>
-              <button class="btn-primary" onclick="handleWithdrawSubmit()" style="background: linear-gradient(135deg, var(--gold), #ffaa00); color: #030816;">
-                💸 উইথড্র রিকোয়েস্ট পাঠান
-              </button>
+              <button class="btn-primary" id="submitWithdrawBtn" type="button" style="background: linear-gradient(135deg, var(--gold), #ffaa00); color: #030816;">💸 উইথড্র রিকোয়েস্ট পাঠান</button>
             </div>
           </div>
 
-          <!-- Ledger / Transaction History -->
           <div class="arena-card">
-            <strong style="font-size: 0.85rem; color: #fff; display: block; margin-bottom: 8px;">লেনদেনের ইতিহাস (Ledger):</strong>
-            <div id="txHistoryContainer" style="display: flex; flex-direction: column; gap: 6px;"></div>
+            <strong style="font-size: 0.84rem; display: block; margin-bottom: 8px;">লেনদেনের ইতিহাস (Ledger):</strong>
+            <div id="txHistoryContainer"><div class="empty-state" style="padding: 8px;">লেনদেন দেখতে গুগল দিয়ে লগ ইন করুন।</div></div>
           </div>
         </section>
 
-        <!-- ==================== TAB 3: LEADERBOARD ==================== -->
+        <!-- TAB 3: LEADERBOARD -->
         <section id="tabLeaderboard" class="tab-view">
           <div class="arena-card" style="text-align: center; border-color: rgba(255, 201, 60, 0.4);">
-            <div style="font-size: 0.72rem; color: var(--gold); font-weight: 700; letter-spacing: 0.05em;">CHAMPIONS PODIUM</div>
-            <strong style="font-family: 'Russo One', sans-serif; font-size: 1.15rem; color: #fff;">শীর্ষ আর্নার লিডারবোর্ড</strong>
-            <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">রিয়েল প্লেয়ারদের টুর্নামেন্ট কিল ও মোট প্রাইজ আর্নিং</p>
+            <div style="font-size: 0.7rem; color: var(--gold); font-weight: 700;">CHAMPIONS PODIUM</div>
+            <strong style="font-family: 'Russo One', sans-serif; font-size: 1.1rem;">শীর্ষ আর্নার লিডারবোর্ড</strong>
+            <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 3px;">রিয়েল প্লেয়ারদের মাসিক ম্যাচ ও আর্নিং (Firestore লাইভ)</p>
           </div>
-          <div id="leaderboardContainer" style="display: flex; flex-direction: column; gap: 6px;"></div>
+          <div id="leaderboardContainer" style="display: flex; flex-direction: column; gap: 7px;"><div class="empty-state">লিডারবোর্ড লোড হচ্ছে…</div></div>
         </section>
 
-        <!-- ==================== TAB 4: PROFILE ==================== -->
+        <!-- TAB 4: PROFILE -->
         <section id="tabProfile" class="tab-view">
-          <!-- Profile Card -->
-          <div class="arena-card" style="display: flex; align-items: center; gap: 12px;">
-            <div style="width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, #ff5a1f, #ff8533); display: grid; place-items: center; font-family: 'Russo One', sans-serif; font-size: 1.25rem; color: #fff; box-shadow: 0 4px 15px rgba(255, 90, 31, 0.4);">
-              BP
-            </div>
-            <div style="flex: 1;">
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <strong style="font-family: 'Chakra Petch', sans-serif; font-size: 1.05rem; color: #fff;" id="profileGamerTag">BATTLE_PRO_99</strong>
-                <span style="font-size: 0.65rem; background: rgba(0, 230, 118, 0.15); border: 1px solid var(--green); color: var(--green); padding: 1px 6px; border-radius: 4px; font-weight: 800;" id="profileRoleBadge">VERIFIED</span>
+          <div class="arena-card" style="display: flex; align-items: center; gap: 11px;">
+            <div id="profileAvatar" style="width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, #ff5a1f, #ff8533); display: grid; place-items: center; font-family: 'Russo One', sans-serif; font-size: 1.1rem; color: #fff; flex-shrink: 0;">BA</div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <strong style="font-family: 'Chakra Petch', sans-serif; font-size: 1rem;" id="profileGamerTag">Guest Player</strong>
+                <span style="font-size: 0.62rem; background: rgba(0, 229, 255, 0.14); border: 1px solid var(--cyan); color: var(--cyan); padding: 1px 6px; border-radius: 4px; font-weight: 800;" id="profileRoleBadge">GUEST</span>
               </div>
-              <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
-                UID: <span style="font-family: 'JetBrains Mono', monospace; color: var(--cyan);" id="profileUidVal">BA-78192</span>
-              </div>
+              <div style="font-size: 0.73rem; color: var(--text-muted); margin-top: 2px;">UID: <span style="font-family: 'JetBrains Mono', monospace; color: var(--cyan);" id="profileUidVal">লগ ইন করুন</span></div>
             </div>
           </div>
 
-          <!-- Stats Overview -->
           <div class="metrics-grid" style="margin-bottom: 12px;">
-            <div class="metric-col">
-              <div class="m-lbl">ম্যাচ খেলেছেন</div>
-              <div class="m-val" style="color: var(--cyan);">৩৪ টি</div>
-            </div>
-            <div class="metric-col">
-              <div class="m-lbl">ম্যাচ জয়</div>
-              <div class="m-val" style="color: var(--green);">১৯ টি</div>
-            </div>
-            <div class="metric-col">
-              <div class="m-lbl">মোট আয়</div>
-              <div class="m-val" style="color: var(--gold);">৳৪,৬৫০</div>
-            </div>
+            <div class="metric-col"><div class="m-lbl">ম্যাচ খেলেছেন</div><div class="m-val" style="color: var(--cyan);" id="statPlayed">0</div></div>
+            <div class="metric-col"><div class="m-lbl">ম্যাচ জয়</div><div class="m-val" style="color: var(--green);" id="statWon">0</div></div>
+            <div class="metric-col"><div class="m-lbl">মোট আয়</div><div class="m-val" style="color: var(--gold);" id="statEarned">৳0</div></div>
           </div>
 
-          <!-- App Menu -->
-          <div class="arena-card" style="padding: 4px 6px;">
-            <!-- ADMIN CONTROL PANEL LINK -->
-            <div class="profile-item" onclick="openAdminModal()" style="background: rgba(255, 90, 31, 0.1); border-radius: 8px; margin: 4px 0;">
-              <span style="color: var(--orange); font-weight: 700;">🛡️ অ্যাডমিন কন্ট্রোল প্যানেল (ম্যাচ, পেমেন্ট ও ইউজার)</span>
+          <div class="arena-card" style="padding: 4px 8px;">
+            <div class="profile-item" id="profileAdminRow" style="display: none; background: rgba(255, 90, 31, 0.12); border-radius: 8px; margin: 4px 0;">
+              <span style="color: var(--orange); font-weight: 700;">🛡️ অ্যাডমিন কন্ট্রোল প্যানেল</span>
               <span style="color: var(--orange);">ম্যানেজ ›</span>
             </div>
-            <!-- AUTH & ACCOUNT SWITCH -->
-            <div class="profile-item" onclick="openAuthModal()">
-              <span>🔑 গুগল লগ ইন / অ্যাকাউন্ট সুইচ</span>
-              <span style="color: var(--cyan);" id="profileAuthStatus">কানেক্টেড ›</span>
+            <div class="profile-item" id="profileAuthRow">
+              <span id="profileAuthLabel">🔑 গুগল দিয়ে লগ ইন করুন</span>
+              <span style="color: var(--cyan);">›</span>
             </div>
-            <div class="profile-item" onclick="openRulesModal()">
-              <span>📜 অফিশিয়াল টুর্নামেন্ট নিয়মাবলি</span>
-              <span>›</span>
-            </div>
-            <div class="profile-item" onclick="openFaqModal()">
-              <span>❓ সাধারণ প্রশ্নোত্তর (FAQ)</span>
-              <span>›</span>
-            </div>
-            <div class="profile-item" onclick="window.open('https://t.me/battlearena_support', '_blank')">
-              <span>💬 ২৪/৭ Telegram সাপোর্ট</span>
-              <span style="color: var(--cyan);">টেলিগ্রাম ›</span>
-            </div>
-            <div class="profile-item" onclick="toggleTheme()">
-              <span>🌓 থিম পরিবর্তন (Dark / Light)</span>
-              <span id="profileThemeState">ডার্ক মোড</span>
-            </div>
-            <div class="profile-item" onclick="triggerPwaInstall()">
-              <span style="color: var(--cyan);">⚡ ওয়েব অ্যাপ ইনস্টল করুন (PWA)</span>
-              <span>ইনস্টল ›</span>
-            </div>
-            <div class="profile-item" onclick="downloadApk()">
-              <span style="color: var(--orange);">⬇️ Android APK ডাউনলোড (৩২ MB)</span>
-              <span>ডাউনলোড ›</span>
-            </div>
+            <div class="profile-item" id="profileRulesRow"><span>📜 অফিসিয়াল টুর্নামেন্ট নিয়মাবলি</span><span>›</span></div>
+            <div class="profile-item" id="profileFaqRow"><span>❓ সাধারণ প্রশ্নোত্তর (FAQ)</span><span>›</span></div>
+            <div class="profile-item" id="profileTelegramRow"><span>💬 ২৪/৭ Telegram সাপোর্ট</span><span style="color: var(--cyan);">›</span></div>
+            <div class="profile-item" id="profileThemeRow"><span>🌓 থিম পরিবর্তন</span><span id="profileThemeState">ডার্ক মোড</span></div>
+            <div class="profile-item" id="profilePwaRow"><span style="color: var(--cyan);">⚡ ওয়েব অ্যাপ ইনস্টল (PWA)</span><span>›</span></div>
+            <a class="profile-item" id="profileApkLink" href="./battle-arena.apk" download="battle-arena.apk" style="color: inherit; text-decoration: none;">
+              <span style="color: var(--orange);">⬇️ Android APK ডাউনলোড</span><span>›</span>
+            </a>
           </div>
 
-          <div style="text-align: center; font-size: 0.72rem; color: var(--text-muted); margin-top: 14px;">
-            Battle Arena Gaming v2.4 (Official Production)<br />
-            © <span id="yearVal"></span> battlearenabd.xyz. সর্বস্বত্ব সংরক্ষিত।
+          <div style="text-align: center; font-size: 0.72rem; color: var(--text-muted); margin-top: 12px;">
+            © <span id="yearVal"></span> battlearenabd.xyz · Battle Arena Gaming
           </div>
         </section>
-
       </main>
 
-      <!-- Bottom Navigation Bar (5 Tabs) -->
+      <!-- Bottom 5-Tab Bar -->
       <nav class="bottom-nav">
-        <button class="nav-tab-item active" onclick="switchTab(0)">
-          <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-          <span>হোম</span>
+        <button class="nav-tab-item active" data-tab="0" type="button">
+          <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span>হোম</span>
         </button>
-        <button class="nav-tab-item" onclick="switchTab(1)">
-          <svg viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
-          <span>ম্যাচ</span>
+        <button class="nav-tab-item" data-tab="1" type="button">
+          <svg viewBox="0 0 24 24"><path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg><span>ম্যাচ</span>
         </button>
-        <button class="nav-tab-item" onclick="switchTab(2)">
-          <svg viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
-          <span>ওয়ালেট</span>
+        <button class="nav-tab-item" data-tab="2" type="button">
+          <svg viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg><span>ওয়ালেট</span>
         </button>
-        <button class="nav-tab-item" onclick="switchTab(3)">
-          <svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
-          <span>র‍্যাংক</span>
+        <button class="nav-tab-item" data-tab="3" type="button">
+          <svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg><span>র‍্যাংক</span>
         </button>
-        <button class="nav-tab-item" onclick="switchTab(4)">
-          <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-          <span>প্রোফাইল</span>
+        <button class="nav-tab-item" data-tab="4" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><span>প্রোফাইল</span>
         </button>
       </nav>
-
     </div>
   </div>
 
-  <!-- Toast Notification Pill -->
-  <div class="toast-pill" id="appToast">নাম্বার কপি হয়েছে!</div>
+  <div class="toast-pill" id="appToast"></div>
 
-  <!-- Match Details Modal -->
-  <div class="modal-backdrop" id="matchModalBackdrop" onclick="closeMatchModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
+  <!-- Match Details & Join Modal -->
+  <div class="modal-backdrop" id="matchModalBackdrop">
+    <div class="modal-box">
       <div class="modal-head">
-        <strong style="font-size: 1rem; color: #fff;" id="modalMatchTitle">ম্যাচ বিস্তারিত</strong>
-        <button class="modal-close" onclick="closeMatchModal()">✕</button>
+        <strong style="font-size: 0.96rem;" id="modalMatchTitle">ম্যাচ বিস্তারিত</strong>
+        <button class="modal-close" data-close="matchModalBackdrop" type="button">✕</button>
       </div>
-
-      <div class="slot-warning-banner" style="margin-bottom: 12px;">
-        <span>⚠️</span>
-        <span id="modalKickText">যে স্লটে জয়েন করেছেন ওই স্লটেই থাকবেন, নয়তো কিক মারা হবে।</span>
+      <div class="slot-warning-banner"><span>⚠️</span><span>যে স্লটে জয়েন করেছেন ওই স্লটেই থাকবেন, নয়তো কিক মারা হবে।</span></div>
+      <div class="metrics-grid" style="background: rgba(3,8,22,0.55); border-color: rgba(30,64,138,0.4);">
+        <div class="metric-col"><div class="m-lbl">এন্ট্রি ফি</div><div class="m-val" style="color: var(--cyan);" id="modalEntryFee">৳0</div></div>
+        <div class="metric-col"><div class="m-lbl">প্রতি কিল</div><div class="m-val" style="color: var(--orange);" id="modalPerKill">—</div></div>
+        <div class="metric-col"><div class="m-lbl">মোট প্রাইজ</div><div class="m-val" style="color: var(--gold);" id="modalPrize">৳0</div></div>
       </div>
-
-      <div id="modalProofReminder" class="slot-warning-banner" style="background: rgba(0, 229, 255, 0.1); border-color: var(--cyan); color: #80f0ff; display: none;">
-        <span>📸</span>
-        <span>উইনিং দিতে দেরি হলে ম্যাচের স্ক্রিনশট আপলোড করবেন।</span>
-      </div>
-
-      <div class="metrics-grid" style="margin-bottom: 14px;">
-        <div class="metric-col">
-          <div class="m-lbl">এন্ট্রি ফি</div>
-          <div class="m-val" style="color: var(--cyan);" id="modalEntryFee">৳২০</div>
+      <div class="arena-card" style="background: rgba(3,8,22,0.7); border-color: rgba(255,201,60,0.35);">
+        <div style="display: flex; justify-content: space-between; font-size: 0.74rem; margin-bottom: 5px;">
+          <strong style="color: var(--gold);">🔑 রুম আইডি ও পাসওয়ার্ড</strong>
+          <span id="modalRoomStatus" style="color: var(--gold);"></span>
         </div>
-        <div class="metric-col">
-          <div class="m-lbl">প্রতি কিল</div>
-          <div class="m-val" style="color: var(--orange);" id="modalPerKill">৳১০</div>
-        </div>
-        <div class="metric-col">
-          <div class="m-lbl">মোট প্রাইজপুল</div>
-          <div class="m-val" style="color: var(--gold);" id="modalPrize">৳৫০০</div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; color: #93afda;">
+          Room ID: <strong style="color: #fff;" id="modalRoomId">—</strong> &nbsp;|&nbsp; Pass: <strong style="color: #fff;" id="modalRoomPass">—</strong>
         </div>
       </div>
-
-      <!-- Room Credentials Box -->
-      <div class="arena-card" style="background: rgba(3, 8, 22, 0.7); border-color: rgba(255, 201, 60, 0.35); margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <strong style="font-size: 0.78rem; color: var(--gold);">🔑 রুম আইডি ও পাসওয়ার্ড</strong>
-          <span style="font-size: 0.65rem; color: var(--green);" id="modalRoomStatus">ম্যাচ শুরুর আগে আনলক হবে</span>
-        </div>
-        <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; color: var(--text-muted); background: rgba(0,0,0,0.4); padding: 8px 10px; border-radius: 8px;">
-          Room ID: <span style="color: #fff;" id="modalRoomId">—</span> &nbsp;|&nbsp; Pass: <span style="color: #fff;" id="modalRoomPass">—</span>
-        </div>
+      <div class="admin-form-group">
+        <label>আপনার In-Game Name (Free Fire / eFootball)</label>
+        <input type="text" class="admin-input" id="joinIgnInput" placeholder="যেমন: PRO_SNIPER_BD" maxlength="40" />
       </div>
-
-      <!-- Prize Breakdown -->
-      <strong style="font-size: 0.8rem; color: #fff; display: block; margin-bottom: 6px;">🏆 প্রাইজ ডিস্ট্রিবিউশন:</strong>
-      <div id="modalPrizeList" style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 14px;"></div>
-
-      <button class="btn-primary" id="btnJoinMatchModal" onclick="handleJoinMatchLive()">
-        ম্যাচে জয়েন করুন
-      </button>
+      <button class="btn-primary" id="btnJoinMatchModal" type="button">ম্যাচে জয়েন করুন</button>
     </div>
   </div>
 
   <!-- Rules Modal -->
-  <div class="modal-backdrop" id="rulesModalBackdrop" onclick="closeRulesModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
-      <div class="modal-head">
-        <strong style="font-size: 1rem; color: #fff;">📜 টুর্নামেন্ট অফিসিয়াল নিয়মাবলি</strong>
-        <button class="modal-close" onclick="closeRulesModal()">✕</button>
-      </div>
-      <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.65; display: flex; flex-direction: column; gap: 8px;">
-        <div><strong>১. স্লট রুল:</strong> আপনি যেই নাম্বার স্লটে জয়েন দিয়েছেন, কাস্টম রুমে ঠিক সেই নাম্বার স্লটেই বসতে হবে। অন্য স্লটে বসলে কোনো সতর্কতা ছাড়াই কিক দেওয়া হবে।</div>
-        <div><strong>২. হ্যাকিং ও চিটিং:</strong> যেকোনো প্রকার স্ক্রিপ্ট, হ্যাক বা প্যানেল ব্যবহার করলে স্থায়ী ডিভাইস ব্যান দেওয়া হবে।</div>
-        <div><strong>৩. সময়মতো উপস্থিতি:</strong> ম্যাচ শুরুর ১০ মিনিট আগে রুম আইডি ও পাসওয়ার্ড আনলক হবে। নির্ধারিত সময়ে প্রবেশ করতে হবে।</div>
-        <div><strong>৪. স্ক্রিনশট প্রুফ:</strong> ক্লাশ স্কোয়াড বা লোন উলফ ম্যাচে উইনিং ক্রেডিট পেতে দেরি হলে ম্যাচ শেষের স্ক্রিনশট সাবমিট করবেন।</div>
-        <div><strong>৫. ডুপ্লিকেট TrxID:</strong> একবার ব্যবহৃত TrxID দ্বিতীয়বার দিলে অটোমেটিক অ্যাকাউন্ট ব্লক হবে।</div>
+  <div class="modal-backdrop" id="rulesModalBackdrop">
+    <div class="modal-box">
+      <div class="modal-head"><strong>📜 টুর্নামেন্ট অফিসিয়াল নিয়মাবলি</strong><button class="modal-close" data-close="rulesModalBackdrop" type="button">✕</button></div>
+      <div style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.65; display: flex; flex-direction: column; gap: 8px;">
+        <div><strong>১. স্লট রুল:</strong> যে স্লটে জয়েন করেছেন ঠিক সেই স্লটেই বসতে হবে, নয়তো কিক মারা হবে।</div>
+        <div><strong>২. হ্যাক/চিটিং:</strong> যেকোনো প্যানেল বা হ্যাক ব্যবহার করলে স্থায়ী ডিভাইস ব্যান।</div>
+        <div><strong>৩. স্ক্রিনশট প্রুফ:</strong> উইনিং দিতে দেরি হলে ম্যাচের স্ক্রিনশট আপলোড করবেন।</div>
+        <div><strong>৪. ডুপ্লিকেট TrxID:</strong> একই TrxID দ্বিতীয়বার সাবমিট করা যাবে না।</div>
       </div>
     </div>
   </div>
 
   <!-- FAQ Modal -->
-  <div class="modal-backdrop" id="faqModalBackdrop" onclick="closeFaqModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
-      <div class="modal-head">
-        <strong style="font-size: 1rem; color: #fff;">❓ সাধারণ প্রশ্নোত্তর (FAQ)</strong>
-        <button class="modal-close" onclick="closeFaqModal()">✕</button>
-      </div>
-      <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.65; display: flex; flex-direction: column; gap: 10px;">
-        <div>
-          <strong style="color: #fff;">প্র: ডিপোজিট কতক্ষণে যোগ হয়?</strong><br />
-          উ: বিকাশ/নগদ/রকেটে Send Money করে সঠিক TrxID দিলে ১–৫ মিনিটের মধ্যে ব্যালেন্সে টাকা যোগ হয়।
-        </div>
-        <div>
-          <strong style="color: #fff;">প্র: টাকা কীভাবে তুলব (উইথড্র)?</strong><br />
-          উ: ওয়ালেট ট্যাবে গিয়ে 'টাকা তোলো' সিলেক্ট করে আপনার বিকাশ বা নগদ নাম্বার ও পরিমাণ দিলে দ্রুত উইথড্র সম্পন্ন হয়।
-        </div>
-        <div>
-          <strong style="color: #fff;">প্র: অ্যান্ড্রয়েড অ্যাপ এবং ওয়েবসাইট কি একসাথে সিঙ্ক থাকে?</strong><br />
-          উ: হ্যাঁ! আমাদের ক্লাউড ফায়ারস্টোর ডাটাবেজ দ্বারা অ্যান্ড্রয়েড অ্যাপ ও ওয়েবসাইট ১০০% লাইভ কানেক্টেড।
-        </div>
+  <div class="modal-backdrop" id="faqModalBackdrop">
+    <div class="modal-box">
+      <div class="modal-head"><strong>❓ সাধারণ প্রশ্নোত্তর (FAQ)</strong><button class="modal-close" data-close="faqModalBackdrop" type="button">✕</button></div>
+      <div style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.65; display: flex; flex-direction: column; gap: 10px;">
+        <div><strong style="color: #fff;">প্র: অ্যাপ ও ওয়েবসাইট কি একসাথে সিঙ্ক?</strong><br/>উ: হ্যাঁ! একই গুগল অ্যাকাউন্ট দিয়ে লগ ইন করলে ব্যালেন্স, ম্যাচ ও স্লট দুই জায়গাতেই একসাথে আপডেট হবে।</div>
+        <div><strong style="color: #fff;">প্র: Chrome ওয়ার্নিং ছাড়া কীভাবে ইনস্টল করব?</strong><br/>উ: উপরের <strong>⚡ ইনস্টল (PWA)</strong> বাটন চাপুন—কোনো APK ওয়ার্নিং বা স্ক্যান ছাড়াই ইনস্টল হবে।</div>
       </div>
     </div>
   </div>
 
   <!-- Notifications Modal -->
-  <div class="modal-backdrop" id="notifModalBackdrop" onclick="closeNotifModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
-      <div class="modal-head">
-        <strong style="font-size: 1rem; color: #fff;">🔔 নোটিফিকেশন সেন্টার</strong>
-        <button class="modal-close" onclick="closeNotifModal()">✕</button>
-      </div>
-      <div id="liveNotificationsList" style="display: flex; flex-direction: column; gap: 8px;">
-        <div class="arena-card" style="padding: 10px; margin: 0;">
-          <strong style="font-size: 0.8rem; color: var(--green);">🎉 ক্লাউড কানেকশন সক্রিয়</strong>
-          <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">Battle Arena প্ল্যাটফর্মে স্বাগতম। সমস্ত ডাটা লাইভ সিঙ্ক হচ্ছে।</p>
-        </div>
-      </div>
+  <div class="modal-backdrop" id="notifModalBackdrop">
+    <div class="modal-box">
+      <div class="modal-head"><strong>🔔 নোটিফিকেশন সেন্টার</strong><button class="modal-close" data-close="notifModalBackdrop" type="button">✕</button></div>
+      <div id="liveNotificationsList" style="display: flex; flex-direction: column; gap: 8px;"><div class="empty-state">কোনো নোটিফিকেশন নেই।</div></div>
     </div>
   </div>
 
-  <!-- ==================== AUTH & ACCOUNT MODAL ==================== -->
-  <div class="modal-backdrop" id="authModalBackdrop" onclick="closeAuthModal(event)">
-    <div class="modal-box" onclick="event.stopPropagation()">
-      <div class="modal-head">
-        <strong style="font-size: 1rem; color: #fff;">🔑 অ্যাকাউন্ট ও ক্লাউড সিঙ্ক</strong>
-        <button class="modal-close" onclick="closeAuthModal()">✕</button>
+  <!-- Auth Modal -->
+  <div class="modal-backdrop" id="authModalBackdrop">
+    <div class="modal-box">
+      <div class="modal-head"><strong>🔑 গুগল লগ ইন ও ক্লাউড সিঙ্ক</strong><button class="modal-close" data-close="authModalBackdrop" type="button">✕</button></div>
+      <div class="arena-card" style="text-align: center; background: rgba(3,8,22,0.5);">
+        <div style="font-size: 0.78rem; color: var(--cyan); font-weight: 700;" id="authStatusLine">আপনি এখনো লগ ইন করেননি</div>
+        <p style="font-size: 0.74rem; color: #93afda; margin-top: 4px;">অ্যান্ড্রয়েড অ্যাপের সাথে একই গুগল অ্যাকাউন্টে লগ ইন করলে আপনার ব্যালেন্স, ম্যাচ ও অ্যাডমিন অ্যাক্সেস সাথে সাথে সিঙ্ক হবে।</p>
       </div>
-
-      <div class="arena-card" style="margin-bottom: 12px; text-align: center;">
-        <div style="font-size: 0.75rem; color: var(--green); font-weight: 700; margin-bottom: 4px;">🟢 ক্লাউড ডাটাবেজ স্ট্যাটাস</div>
-        <div style="font-size: 0.85rem; color: #fff; font-weight: 700;">Google Firestore লাইভ কানেক্টেড</div>
-        <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 4px;">
-          অ্যান্ড্রয়েড অ্যাপ ও ওয়েবসাইট একই ফায়ারস্টোর ডাটাবেজ শেয়ার করছে।
-        </p>
-      </div>
-
-      <button class="btn-primary" onclick="handleGoogleSignIn()" style="margin-bottom: 10px;">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.761H12.545z"/></svg>
-        গুগল দিয়ে লগ ইন করুন
-      </button>
-
-      <div style="display: flex; gap: 8px;">
-        <button class="btn-primary" onclick="setDemoRole('PLAYER')" style="flex: 1; background: var(--surface-variant); border: 1px solid var(--card-border); color: #fff; box-shadow: none;">
-          👤 প্লেয়ার মোড
-        </button>
-        <button class="btn-primary" onclick="setDemoRole('ADMIN')" style="flex: 1; background: rgba(255, 90, 31, 0.2); border: 1px solid var(--orange); color: var(--orange); box-shadow: none;">
-          🛡️ অ্যাডমিন মোড
-        </button>
-      </div>
+      <button class="btn-primary" id="googleSignInBtn" type="button" style="margin-bottom: 8px;">গুগল দিয়ে লগ ইন করুন</button>
+      <button class="btn-primary" id="googleSignOutBtn" type="button" style="display: none; background: rgba(255,61,90,0.2); border: 1px solid var(--red); color: #ff8597;">লগ আউট করুন</button>
     </div>
   </div>
 
-  <!-- ==================== FULL ADMIN CONTROL PANEL MODAL ==================== -->
-  <div class="modal-backdrop" id="adminModalBackdrop" onclick="closeAdminModal(event)">
-    <div class="modal-box admin-panel-modal" onclick="event.stopPropagation()">
+  <!-- Verified Admin Control Panel Modal -->
+  <div class="modal-backdrop" id="adminModalBackdrop">
+    <div class="modal-box admin-panel-modal">
       <div class="modal-head">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 1.2rem;">🛡️</span>
-          <div>
-            <strong style="font-size: 1rem; color: #fff;">ব্যাটল এরিনা অ্যাডমিন কন্ট্রোল প্যানেল</strong>
-            <div style="font-size: 0.68rem; color: var(--green);">লাইভ সিঙ্ক: অ্যান্ড্রয়েড অ্যাপ + ওয়েবসাইট</div>
-          </div>
+        <div>
+          <strong style="font-size: 0.98rem;">🛡️ অ্যাডমিন কন্ট্রোল প্যানেল</strong>
+          <div style="font-size: 0.68rem; color: var(--green);">Firestore লাইভ · অ্যাপ + ওয়েবসাইট</div>
         </div>
-        <button class="modal-close" onclick="closeAdminModal()">✕</button>
+        <button class="modal-close" data-close="adminModalBackdrop" type="button">✕</button>
+      </div>
+      <div class="admin-tabs-nav" id="adminTabBar">
+        <button class="admin-tab-btn active" data-admtab="matches" type="button">🎮 ম্যাচ</button>
+        <button class="admin-tab-btn" data-admtab="requests" type="button">💳 রিকোয়েস্ট</button>
+        <button class="admin-tab-btn" data-admtab="payments" type="button">⚙️ পেমেন্ট</button>
+        <button class="admin-tab-btn" data-admtab="broadcast" type="button">📢 নোটিশ</button>
       </div>
 
-      <!-- Admin Tabs -->
-      <div class="admin-tabs-nav">
-        <button class="admin-tab-btn active" onclick="switchAdminTab('matches', this)">🎮 ম্যাচ কন্ট্রোল</button>
-        <button class="admin-tab-btn" onclick="switchAdminTab('requests', this)">💳 রিকোয়েস্ট (ডিপোজিট/উইথড্র)</button>
-        <button class="admin-tab-btn" onclick="switchAdminTab('payments', this)">⚙️ পেমেন্ট নম্বর ও নোটিশ</button>
-        <button class="admin-tab-btn" onclick="switchAdminTab('users', this)">👥 প্লেয়ার লিস্ট</button>
-        <button class="admin-tab-btn" onclick="switchAdminTab('broadcast', this)">📢 ব্রডকাস্ট নোটিশ</button>
-      </div>
-
-      <!-- Tab Content 1: Matches Management -->
-      <div id="adminTabMatches" class="admin-tab-view">
-        <div class="arena-card" style="border-color: rgba(0, 229, 255, 0.4);">
-          <strong style="font-size: 0.85rem; color: var(--cyan); display: block; margin-bottom: 8px;">➕ নতুন টুর্নামেন্ট তৈরি করুন:</strong>
+      <div id="adminTabMatches">
+        <div class="arena-card" style="background: rgba(3,8,22,0.5); border-color: rgba(0,229,255,0.35);">
+          <strong style="font-size: 0.84rem; color: var(--cyan); display: block; margin-bottom: 8px;">➕ নতুন টুর্নামেন্ট পাবলিশ করুন</strong>
           <div class="admin-grid-2">
-            <div class="admin-form-group">
-              <label>ম্যাচ কোড</label>
-              <input type="text" class="admin-input" id="admNewMatchCode" placeholder="উদা: FF-8501" />
-            </div>
-            <div class="admin-form-group">
-              <label>ক্যাটাগরি</label>
-              <select class="admin-select" id="admNewCat">
-                <option value="FREE_FIRE">Free Fire</option>
-                <option value="EFOOTBALL">eFootball</option>
-              </select>
-            </div>
+            <div class="admin-form-group"><label>ম্যাচ কোড</label><input class="admin-input" id="admNewMatchCode" placeholder="FF-8501" /></div>
+            <div class="admin-form-group"><label>প্ল্যাটফর্ম</label><select class="admin-select" id="admNewCat"><option value="FREE_FIRE">Free Fire</option><option value="EFOOTBALL">eFootball</option></select></div>
           </div>
-          <div class="admin-form-group">
-            <label>টুর্নামেন্টের নাম (Title)</label>
-            <input type="text" class="admin-input" id="admNewTitle" placeholder="উদা: BR SOLO BERMUDA CUP" />
+          <div class="admin-form-group"><label>টাইটেল</label><input class="admin-input" id="admNewTitle" placeholder="BR SOLO BERMUDA" /></div>
+          <div class="admin-grid-3">
+            <div class="admin-form-group"><label>ম্যাপ</label><input class="admin-input" id="admNewMap" value="Bermuda" /></div>
+            <div class="admin-form-group"><label>টাইপ</label><select class="admin-select" id="admNewType"><option value="Solo">Solo</option><option value="Duo">Duo</option><option value="Squad">Squad</option><option value="2v2">2v2</option><option value="1v1">1v1</option></select></div>
+            <div class="admin-form-group"><label>স্লট</label><input type="number" class="admin-input" id="admNewSlots" value="48" /></div>
           </div>
           <div class="admin-grid-3">
-            <div class="admin-form-group">
-              <label>ম্যাপ</label>
-              <input type="text" class="admin-input" id="admNewMap" placeholder="Bermuda" value="Bermuda" />
-            </div>
-            <div class="admin-form-group">
-              <label>টাইপ</label>
-              <select class="admin-select" id="admNewType">
-                <option value="Solo">Solo</option>
-                <option value="Duo">Duo</option>
-                <option value="Squad">Squad</option>
-                <option value="Clash Squad">Clash Squad</option>
-                <option value="Lone Wolf">Lone Wolf</option>
-              </select>
-            </div>
-            <div class="admin-form-group">
-              <label>সর্বোচ্চ স্লট</label>
-              <input type="number" class="admin-input" id="admNewSlots" value="48" />
-            </div>
+            <div class="admin-form-group"><label>ফি (৳)</label><input type="number" class="admin-input" id="admNewFee" value="20" /></div>
+            <div class="admin-form-group"><label>প্রতি কিল (৳)</label><input type="number" class="admin-input" id="admNewKill" value="10" /></div>
+            <div class="admin-form-group"><label>প্রাইজ (৳)</label><input type="number" class="admin-input" id="admNewPrize" value="500" /></div>
           </div>
-          <div class="admin-grid-3">
-            <div class="admin-form-group">
-              <label>এন্ট্রি ফি (৳)</label>
-              <input type="number" class="admin-input" id="admNewFee" value="20" />
-            </div>
-            <div class="admin-form-group">
-              <label>প্রতি কিল (৳)</label>
-              <input type="number" class="admin-input" id="admNewKill" value="10" />
-            </div>
-            <div class="admin-form-group">
-              <label>মোট প্রাইজ (৳)</label>
-              <input type="number" class="admin-input" id="admNewPrize" value="500" />
-            </div>
-          </div>
-          <div class="admin-form-group">
-            <label>ম্যাচের সময়সূচি (Schedule Label)</label>
-            <input type="text" class="admin-input" id="admNewTime" placeholder="উদা: আজ রাত ১০:০০ টা" />
-          </div>
-          <button class="btn-primary" onclick="handleAdminCreateMatch()">
-            🚀 টুর্নামেন্ট পাবলিশ করুন (ফায়ারস্টোরে সেভ হবে)
-          </button>
+          <div class="admin-form-group"><label>সময়সূচি</label><input class="admin-input" id="admNewTime" placeholder="আজ রাত ৯:০০ টা" /></div>
+          <button class="btn-primary" id="admCreateMatchBtn" type="button">🚀 পাবলিশ করুন</button>
         </div>
-
-        <!-- Live Matches List for Admin Actions -->
-        <strong style="font-size: 0.85rem; color: #fff; display: block; margin: 12px 0 6px;">বর্তমান টুর্নামেন্টসমূহ (রুম আইডি ও স্ট্যাটাস কন্ট্রোল):</strong>
         <div id="adminMatchesList" style="display: flex; flex-direction: column; gap: 8px;"></div>
       </div>
 
-      <!-- Tab Content 2: Wallet Requests (Deposit & Withdraw) -->
-      <div id="adminTabRequests" class="admin-tab-view" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <strong style="font-size: 0.85rem; color: #fff;">পেন্ডিং ডিপোজিট ও উইথড্র রিকোয়েস্ট:</strong>
-          <span style="font-size: 0.72rem; color: var(--cyan); cursor: pointer;" onclick="renderAdminRequests()">রিফ্রেশ 🔄</span>
-        </div>
-        <div id="adminRequestsList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      <div id="adminTabRequests" style="display: none;">
+        <div id="adminRequestsList" style="display: flex; flex-direction: column; gap: 8px;"><div class="empty-state">কোনো রিকোয়েস্ট নেই।</div></div>
       </div>
 
-      <!-- Tab Content 3: Payment Gateway & Announcements -->
-      <div id="adminTabPayments" class="admin-tab-view" style="display: none;">
-        <div class="arena-card">
-          <strong style="font-size: 0.85rem; color: var(--gold); display: block; margin-bottom: 8px;">বিকাশ / নগদ / রকেট নম্বর পরিবর্তন:</strong>
-          <div class="admin-form-group">
-            <label>bKash Personal নম্বর</label>
-            <input type="text" class="admin-input" id="admBkashInput" value="01886123456" />
-          </div>
-          <div class="admin-form-group">
-            <label>Nagad Personal নম্বর</label>
-            <input type="text" class="admin-input" id="admNagadInput" value="01712987654" />
-          </div>
-          <div class="admin-form-group">
-            <label>Rocket Personal নম্বর</label>
-            <input type="text" class="admin-input" id="admRocketInput" value="019998887774" />
-          </div>
-          <div class="admin-form-group">
-            <label>টপ নোটিশ টেক্সট (Marquee Announcement)</label>
-            <textarea class="admin-input" id="admNoticeInput" rows="2">🔥 আজকের মেগা টুর্নামেন্ট রাত ৮:০০ টায়! এন্ট্রি ফি মাত্র ৳২০, প্রতি কিল ৳১০। জয়েন করুন এখনই!</textarea>
-          </div>
-          <button class="btn-primary" onclick="handleAdminSaveConfig()">
-            💾 সেটিংস সেভ করুন (অ্যাপ ও সাইটে সাথে সাথে আপডেট হবে)
-          </button>
+      <div id="adminTabPayments" style="display: none;">
+        <div class="arena-card" style="background: rgba(3,8,22,0.5);">
+          <div class="admin-form-group"><label>bKash নম্বর</label><input class="admin-input" id="admBkashInput" /></div>
+          <div class="admin-form-group"><label>Nagad নম্বর</label><input class="admin-input" id="admNagadInput" /></div>
+          <div class="admin-form-group"><label>Rocket নম্বর</label><input class="admin-input" id="admRocketInput" /></div>
+          <div class="admin-form-group"><label>ঘোষণা (Marquee Notice)</label><textarea class="admin-input" id="admNoticeInput" rows="2"></textarea></div>
+          <button class="btn-primary" id="admSaveConfigBtn" type="button">💾 সেভ করুন</button>
         </div>
       </div>
 
-      <!-- Tab Content 4: Player Management -->
-      <div id="adminTabUsers" class="admin-tab-view" style="display: none;">
-        <div class="admin-form-group">
-          <input type="text" class="admin-input" id="admSearchUser" placeholder="খুঁজুন (Gamer Tag অথবা UID দিয়ে)..." oninput="filterAdminUsers()" />
-        </div>
-        <div id="adminUsersList" style="display: flex; flex-direction: column; gap: 6px;"></div>
-      </div>
-
-      <!-- Tab Content 5: Broadcast Announcement -->
-      <div id="adminTabBroadcast" class="admin-tab-view" style="display: none;">
-        <div class="arena-card">
-          <strong style="font-size: 0.85rem; color: var(--orange); display: block; margin-bottom: 8px;">📢 সব প্লেয়ারকে ব্রডকাস্ট নোটিশ পাঠান:</strong>
-          <div class="admin-form-group">
-            <label>নোটিশ শিরোনাম (Title)</label>
-            <input type="text" class="admin-input" id="admBroadcastTitle" placeholder="উদা: আজকের স্পেশাল টুর্নামেন্ট!" />
-          </div>
-          <div class="admin-form-group">
-            <label>বিস্তারিত মেসেজ</label>
-            <textarea class="admin-input" id="admBroadcastMsg" rows="3" placeholder="সবাই দ্রুত স্লট বুকিং করুন। রাত ৯টায় রুম পাসওয়ার্ড দেওয়া হবে।"></textarea>
-          </div>
-          <button class="btn-primary" onclick="handleAdminBroadcast()">
-            📢 ব্রডকাস্ট সেন্ড করুন
-          </button>
+      <div id="adminTabBroadcast" style="display: none;">
+        <div class="arena-card" style="background: rgba(3,8,22,0.5);">
+          <div class="admin-form-group"><label>শিরোনাম</label><input class="admin-input" id="admBroadcastTitle" placeholder="নতুন ম্যাচ নোটিশ" /></div>
+          <div class="admin-form-group"><label>মেসেজ</label><textarea class="admin-input" id="admBroadcastMsg" rows="3" placeholder="বিস্তারিত লিখুন…"></textarea></div>
+          <button class="btn-primary" id="admSendBroadcastBtn" type="button">📢 ব্রডকাস্ট পাঠান</button>
         </div>
       </div>
-
     </div>
   </div>
 
-  <script>
-    // ==========================================
-    // 1. FIREBASE INITIALIZATION & FIRESTORE SETUP
-    // ==========================================
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, query, where, orderBy, limit,
+      onSnapshot, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
+      writeBatch, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const DATABASE_ID = "ai-studio-android-battlear-791201ef-9dc2-4122-9e80-b7ccb9e47fda";
+    const PRIMARY_ADMIN_EMAIL = "rifaddahned@gmail.com";
     const firebaseConfig = {
       apiKey: "AIzaSyBTw54f1xH8oZt_hJbH4GmwnwLhZKD-dco",
       authDomain: "gen-lang-client-0511726246.firebaseapp.com",
       projectId: "gen-lang-client-0511726246",
-      storageBucket: "gen-lang-client-0511726246.firebasestorage.app",
-      appId: "1:201523810551:web:battlearena"
+      storageBucket: "gen-lang-client-0511726246.firebasestorage.app"
     };
 
-    let fbApp = null;
-    let fbAuth = null;
-    let fbDb = null;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    // Modular SDK v10 natively supports named Firestore databases (same DB as Android app!)
+    const db = getFirestore(app, DATABASE_ID);
+
+    // State
     let currentUser = null;
-    let isAdminRole = false;
-
-    try {
-      if (typeof firebase !== "undefined") {
-        fbApp = firebase.initializeApp(firebaseConfig);
-        fbAuth = firebase.auth();
-        // Exact database instance connecting Android App + Web:
-        fbDb = firebase.app().firestore("ai-studio-android-battlear-791201ef-9dc2-4122-9e80-b7ccb9e47fda");
-        console.log("[Firebase] Successfully connected to Battle Arena Firestore database!");
-      }
-    } catch (e) {
-      console.warn("[Firebase] Init error (fallback active)", e);
-    }
-
-    // ==========================================
-    // 2. APP STATE
-    // ==========================================
-    let currentTab = 0;
-    let depBal = 100;
-    let winBal = 250;
-    let isDark = true;
+    let userProfile = null;
+    let isAdmin = false;
+    let paymentConfig = { bkashNumber: "", nagadNumber: "", rocketNumber: "", announcement: "", telegramSupportUrl: "https://t.me/battlearena_support", withdrawMaxLimit: 2000 };
+    let MATCHES = [];
     let selectedMatch = null;
-    let currentFilter = "ALL";
-    let currentCatalogFilter = "ALL";
+    let homeFilter = "ALL";
+    let catalogFilter = "ALL";
+    let isDark = true;
+    let userUnsubs = [];
+    let adminUnsubs = [];
 
-    let MATCHES = [
-      { id: "FF-8401", cat: "FREE_FIRE", title: "BR SOLO BERMUDA", sub: "ব্যাটল রয়্যাল · প্রতি কিল ৳১০", fee: 20, kill: 10, prize: 500, slots: 48, joined: 38, status: "OPEN", map: "Bermuda", type: "Solo", time: "আজ রাত ৮:০০ টা", isBr: true, roomId: "", roomPassword: "" },
-      { id: "FF-8402", cat: "FREE_FIRE", title: "BR DUO PURGATORY", sub: "২-জন সারভাইভাল · ডুও রয়্যাল", fee: 40, kill: 15, prize: 900, slots: 48, joined: 42, status: "OPEN", map: "Purgatory", type: "Duo", time: "আজ রাত ৮:৪৫ টা", isBr: true, roomId: "", roomPassword: "" },
-      { id: "CS-301", cat: "FREE_FIRE", title: "CS HEADSHOT 2v2", sub: "হেডশট অনলি ডুয়েল · নো গ্রেনেড", fee: 30, kill: 0, prize: 100, slots: 4, joined: 4, status: "PLAYING", map: "Kalahari", type: "2v2", time: "লাইভ চলছে", isBr: false, roomId: "78201", roomPassword: "123" },
-      { id: "LW-201", cat: "FREE_FIRE", title: "LONE WOLF 1v1", sub: "১ভ১ ইনস্ট্যান্ট রিফ্লেক্স ব্যাটল", fee: 25, kill: 0, prize: 45, slots: 2, joined: 1, status: "OPEN", map: "Iron Cage", type: "1v1", time: "আজ রাত ৯:১৫ টা", isBr: false, roomId: "", roomPassword: "" },
-      { id: "EF-101", cat: "EFOOTBALL", title: "EFOOTBALL 1v1 PRO", sub: "১ভ১ অনলাইন ফ্রেন্ডলি ম্যাচ", fee: 25, kill: 0, prize: 45, slots: 2, joined: 1, status: "OPEN", map: "Standard", type: "1v1", time: "আজ রাত ৯:৩০ টা", isBr: false, roomId: "", roomPassword: "" }
-    ];
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-    let RECENT_WINNERS = [
-      { name: "ROYAL_SNIPER", amount: 240, mode: "BR SOLO #FF-8390", time: "১০ মিনিট আগে" },
-      { name: "FF_VAMPIRE", amount: 450, mode: "BR DUO #FF-8388", time: "২৫ মিনিট আগে" },
-      { name: "HEADSHOT_KING", amount: 100, mode: "CS HEADSHOT #CS-298", time: "৪৪ মিনিট আগে" }
-    ];
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = $("appToast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
+    }
 
-    let LEADERBOARD_DATA = [
-      { rank: 1, name: "FF_VAMPIRE", kills: 215, matches: 42, won: 28, earnings: 14500 },
-      { rank: 2, name: "ROYAL_SNIPER", kills: 184, matches: 39, won: 22, earnings: 11800 },
-      { rank: 3, name: "HEADSHOT_KING", kills: 165, matches: 35, won: 18, earnings: 10200 },
-      { rank: 4, name: "DARK_KNIGHT", kills: 142, matches: 31, won: 14, earnings: 9400 },
-      { rank: 5, name: "PRO_BATTLE_99", kills: 84, matches: 34, won: 19, earnings: 4650 }
-    ];
+    function setSyncStatus(ok, text) {
+      $("syncDot").classList.toggle("offline", !ok);
+      $("syncText").textContent = text;
+    }
 
-    let txHistory = [
-      { id: "TX-1", type: "DEPOSIT", title: "বিকাশ ডিপোজিট", amount: "+ ৳১০০", time: "আজ ৩:২০ PM", status: "COMPLETED", color: "#00E676" },
-      { id: "TX-2", type: "WINNING", title: "BR SOLO কাস্টম ম্যাচ জয়", amount: "+ ৳২৫০", time: "গতকাল ৯:১৫ PM", status: "COMPLETED", color: "#FFC93C" },
-      { id: "TX-3", type: "ENTRY_FEE", title: "BR DUO এন্ট্রি ফি", amount: "- ৳৪০", time: "গতকাল ৮:৩০ PM", status: "COMPLETED", color: "#FF5A1F" }
-    ];
+    function openModal(id) { $(id).classList.add("open"); }
+    function closeModal(id) { $(id).classList.remove("open"); }
 
-    let adminPendingRequests = [
-      { id: "REQ-101", userTag: "NOOB_KILLER", type: "DEPOSIT", provider: "bKash", amount: 200, trxId: "BLK91823XY", time: "৫ মিনিট আগে", status: "PENDING" },
-      { id: "REQ-102", userTag: "SNIPER_BOY", type: "WITHDRAW", provider: "Nagad", amount: 150, account: "01755112233", time: "১৫ মিনিট আগে", status: "PENDING" }
-    ];
+    function updateBalances() {
+      const dep = Number(userProfile?.balance || 0);
+      const win = Number(userProfile?.winningBalance || 0);
+      $("headerBalVal").textContent = `৳${dep + win}`;
+      $("homeDepBal").textContent = `৳${dep}`;
+      $("homeWinBal").textContent = `৳${win}`;
+      $("walletDepBal").textContent = `৳${dep}`;
+      $("walletWinBal").textContent = `৳${win}`;
+      $("statPlayed").textContent = String(userProfile?.matchesPlayed || 0);
+      $("statWon").textContent = String(userProfile?.matchesWon || 0);
+      $("statEarned").textContent = `৳${userProfile?.totalEarnings || 0}`;
+    }
 
-    // ==========================================
-    // 3. REAL-TIME FIRESTORE SYNCHRONIZATION
-    // ==========================================
-    function setupFirestoreListeners() {
-      if (!fbDb) return;
-
-      // 1. Live Tournaments Sync (Android App <-> Website)
-      fbDb.collection("tournaments").where("visibility", "==", "PUBLIC").onSnapshot(snapshot => {
-        if (!snapshot.empty) {
-          const list = [];
-          snapshot.forEach(doc => {
-            const d = doc.data();
-            list.push({
-              id: d.matchCode || doc.id,
-              docId: doc.id,
-              cat: (d.platform === "EFOOTBALL" || (d.modeId && d.modeId.includes("EF"))) ? "EFOOTBALL" : "FREE_FIRE",
-              title: d.title || "Free Fire Tournament",
-              sub: `${d.mapName || "Bermuda"} · প্রতি কিল ৳${d.perKill || 0}`,
-              fee: d.entryFee || 0,
-              kill: d.perKill || 0,
-              prize: d.totalPrize || 0,
-              slots: d.maxSlots || 48,
-              joined: d.joinedCount || 0,
-              status: d.status || "OPEN",
-              map: d.mapName || "Bermuda",
-              type: d.matchType || "Solo",
-              time: d.scheduleLabel || "শীঘ্রই শুরু",
-              roomId: d.roomId || "",
-              roomPassword: d.roomPassword || "",
-              isBr: (d.maxSlots || 48) > 12
-            });
-          });
-          MATCHES = list;
-          filterHomeMatches(currentFilter);
-          filterCatalogMatches(currentCatalogFilter);
-          renderAdminMatches();
-          document.getElementById("syncText").textContent = "ফায়ারস্টোর লাইভ";
-        }
-      }, err => {
-        console.warn("[Firestore] Tournaments sync error", err);
+    function switchTab(idx, sub) {
+      ["tabHome", "tabMatches", "tabWallet", "tabLeaderboard", "tabProfile"].forEach((id, i) => {
+        $(id).classList.toggle("active", i === idx);
       });
-
-      // 2. Live Payment Numbers & Notice Sync
-      fbDb.collection("config").doc("payments").onSnapshot(doc => {
-        if (doc.exists) {
-          const data = doc.data();
-          if (data.bkashNumber) {
-            document.getElementById("bkashNumVal").textContent = data.bkashNumber;
-            document.getElementById("admBkashInput").value = data.bkashNumber;
-          }
-          if (data.nagadNumber) {
-            document.getElementById("nagadNumVal").textContent = data.nagadNumber;
-            document.getElementById("admNagadInput").value = data.nagadNumber;
-          }
-          if (data.rocketNumber) {
-            document.getElementById("rocketNumVal").textContent = data.rocketNumber;
-            document.getElementById("admRocketInput").value = data.rocketNumber;
-          }
-          if (data.announcement) {
-            document.getElementById("marqueeNotice").textContent = data.announcement;
-            document.getElementById("admNoticeInput").value = data.announcement;
-          }
-        }
-      }, err => console.warn("[Firestore] Payment config error", err));
-
-      // 3. Live Leaderboard Sync
-      fbDb.collection("leaderboard").where("visibility", "==", "PUBLIC").onSnapshot(snapshot => {
-        if (!snapshot.empty) {
-          const lb = [];
-          let rank = 1;
-          snapshot.forEach(doc => {
-            const d = doc.data();
-            lb.push({
-              rank: rank++,
-              name: d.gamerTag || "PLAYER",
-              kills: d.monthlyMatches ? d.monthlyMatches * 4 : 50,
-              matches: d.monthlyMatches || 10,
-              won: Math.floor((d.monthlyMatches || 10) / 2),
-              earnings: d.monthlyEarnings || 500
-            });
-          });
-          LEADERBOARD_DATA = lb;
-          renderLeaderboard();
-        }
-      }, err => console.warn("[Firestore] Leaderboard error", err));
-
-      // 4. Live Recent Wins Sync
-      fbDb.collection("recentWins").where("visibility", "==", "PUBLIC").onSnapshot(snapshot => {
-        if (!snapshot.empty) {
-          const wins = [];
-          snapshot.forEach(doc => {
-            const d = doc.data();
-            wins.push({
-              name: d.gamerTag || "PLAYER",
-              amount: d.amount || 200,
-              mode: `${d.modeLabel || "MATCH"} #${d.matchCode || ""}`,
-              time: "এইমাত্র"
-            });
-          });
-          RECENT_WINNERS = wins;
-          renderRecentWinners();
-        }
-      }, err => console.warn("[Firestore] Recent wins error", err));
-
-      // 5. Live Notifications Sync
-      fbDb.collection("notifications").where("visibility", "==", "PUBLIC").onSnapshot(snapshot => {
-        if (!snapshot.empty) {
-          const notifsHtml = [];
-          snapshot.forEach(doc => {
-            const d = doc.data();
-            notifsHtml.push(`
-              <div class="arena-card" style="padding: 10px; margin: 0;">
-                <strong style="font-size: 0.8rem; color: var(--cyan);">📢 ${d.title || "ঘোষণা"}</strong>
-                <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">${d.message || ""}</p>
-              </div>
-            `);
-          });
-          document.getElementById("liveNotificationsList").innerHTML = notifsHtml.join("");
-        }
-      }, err => console.warn("[Firestore] Notifications error", err));
-
-      // 6. Live Wallet Requests Sync (for Admin)
-      fbDb.collection("walletRequests").onSnapshot(snapshot => {
-        if (!snapshot.empty) {
-          const reqs = [];
-          snapshot.forEach(doc => {
-            const d = doc.data();
-            reqs.push({
-              docId: doc.id,
-              id: doc.id,
-              userTag: d.playerTag || d.userId || "PLAYER",
-              type: d.txType || "DEPOSIT",
-              provider: d.provider || "bKash",
-              amount: d.amount || 0,
-              trxId: d.reference || "",
-              account: d.accountNumber || "",
-              time: "লাইভ",
-              status: d.status || "PENDING"
-            });
-          });
-          adminPendingRequests = reqs;
-          renderAdminRequests();
-        }
-      }, err => console.warn("[Firestore] Wallet requests error (admin only)", err));
+      document.querySelectorAll(".nav-tab-item").forEach((b, i) => b.classList.toggle("active", i === idx));
+      if (idx === 2 && sub) setWalletSubTab(sub);
     }
 
-    // ==========================================
-    // 4. UI RENDERING FUNCTIONS
-    // ==========================================
-    function updateBalanceDisplays() {
-      const depText = "৳" + depBal;
-      const winText = "৳" + winBal;
-      const totalText = "৳" + (depBal + winBal);
-      document.getElementById("headerBalVal").textContent = totalText;
-      document.getElementById("homeDepBal").textContent = depText;
-      document.getElementById("homeWinBal").textContent = winText;
-      document.getElementById("walletDepBal").textContent = depText;
-      document.getElementById("walletWinBal").textContent = winText;
+    function setWalletSubTab(mode) {
+      const isDep = mode === "deposit";
+      $("walletDepositSection").style.display = isDep ? "block" : "none";
+      $("walletWithdrawSection").style.display = isDep ? "none" : "block";
+      $("btnSubDeposit").style.background = isDep ? "linear-gradient(135deg,#ff5a1f,#ff7a45)" : "var(--surface-variant)";
+      $("btnSubDeposit").style.color = isDep ? "#fff" : "var(--text-muted)";
+      $("btnSubWithdraw").style.background = isDep ? "var(--surface-variant)" : "linear-gradient(135deg,#ffc93c,#ffaa00)";
+      $("btnSubWithdraw").style.color = isDep ? "var(--text-muted)" : "#030816";
     }
 
-    function renderMatchCards(containerId, list) {
-      const c = document.getElementById(containerId);
-      if (!c) return;
-      if (!list || list.length === 0) {
-        c.innerHTML = '<div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.85rem;">বর্তমানে কোনো টুর্নামেন্ট নেই।</div>';
+    function renderMatches(containerId, filter) {
+      const el = $(containerId);
+      const list = filter === "ALL" ? MATCHES : MATCHES.filter(m => m.cat === filter);
+      if (list.length === 0) {
+        el.innerHTML = `<div class="empty-state">বর্তমানে কোনো লাইভ টুর্নামেন্ট নেই।</div>`;
         return;
       }
-      c.innerHTML = list.map(m => {
-        const pct = Math.min(100, Math.round((m.joined / m.slots) * 100));
-        const statusClass = m.status === "OPEN" ? "open" : (m.status === "PLAYING" ? "playing" : "completed");
-        const statusLabel = m.status === "OPEN" ? "ওপেন" : (m.status === "PLAYING" ? "লাইভ" : "শেষ");
+      el.innerHTML = list.map(m => {
+        const pct = Math.min(100, Math.round((m.joined / Math.max(1, m.slots)) * 100));
+        const stCls = m.status === "OPEN" ? "open" : (m.status === "PLAYING" ? "playing" : "completed");
+        const stLbl = m.status === "OPEN" ? "ওপেন" : (m.status === "PLAYING" ? "লাইভ" : "শেষ");
         return `
-          <div class="match-card" onclick="openMatchModal('${m.id}')">
+          <div class="match-card" data-match-id="${esc(m.docId)}">
             <div class="match-card-head">
               <div class="match-badge-row">
-                <span class="badge-mode">${m.type.toUpperCase()}</span>
-                <span class="badge-status ${statusClass}">${statusLabel}</span>
+                <span class="badge-mode">${esc(m.type)}</span>
+                <span class="badge-status ${stCls}">${stLbl}</span>
               </div>
-              <span style="font-size: 0.72rem; color: var(--cyan); font-weight: 700;">${m.time}</span>
+              <span style="font-size:0.72rem;color:var(--cyan);font-weight:700;">${esc(m.time)}</span>
             </div>
-            <div class="match-title">${m.title}</div>
-            <div class="match-sub">${m.sub}</div>
+            <div class="match-title">${esc(m.title)}</div>
+            <div class="match-sub">${esc(m.map)} · প্রতি কিল ৳${esc(m.kill)}</div>
             <div class="metrics-grid">
-              <div class="metric-col">
-                <div class="m-lbl">এন্ট্রি ফি</div>
-                <div class="m-val" style="color: var(--cyan);">৳${m.fee}</div>
-              </div>
-              <div class="metric-col">
-                <div class="m-lbl">প্রতি কিল</div>
-                <div class="m-val" style="color: var(--orange);">${m.kill > 0 ? "৳" + m.kill : "—"}</div>
-              </div>
-              <div class="metric-col">
-                <div class="m-lbl">মোট প্রাইজ</div>
-                <div class="m-val" style="color: var(--gold);">৳${m.prize}</div>
-              </div>
+              <div class="metric-col"><div class="m-lbl">এন্ট্রি ফি</div><div class="m-val" style="color:var(--cyan);">৳${esc(m.fee)}</div></div>
+              <div class="metric-col"><div class="m-lbl">প্রতি কিল</div><div class="m-val" style="color:var(--orange);">${m.kill > 0 ? "৳" + esc(m.kill) : "—"}</div></div>
+              <div class="metric-col"><div class="m-lbl">মোট প্রাইজ</div><div class="m-val" style="color:var(--gold);">৳${esc(m.prize)}</div></div>
             </div>
-            <div class="slots-progress-bar">
-              <div class="slots-progress-fill" style="width: ${pct}%;"></div>
-            </div>
-            <div class="slots-meta">
-              <span>স্লট বুকিং: <strong style="color: #fff;">${m.joined}/${m.slots}</strong></span>
-              <span style="color: var(--orange); font-weight: 700;">ক্লিক করে বিস্তারিত দেখুন ›</span>
-            </div>
-          </div>
-        `;
+            <div class="slots-progress-bar"><div class="slots-progress-fill" style="width:${pct}%"></div></div>
+            <div class="slots-meta"><span>স্লট: <strong>${esc(m.joined)}/${esc(m.slots)}</strong></span><span style="color:var(--orange);font-weight:700;">বিস্তারিত ›</span></div>
+          </div>`;
       }).join("");
-    }
-
-    function filterHomeMatches(cat, btn) {
-      currentFilter = cat;
-      if (btn) {
-        btn.parentElement.querySelectorAll(".filter-chip").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-      }
-      const filtered = cat === "ALL" ? MATCHES : MATCHES.filter(m => m.cat === cat);
-      renderMatchCards("homeMatchesContainer", filtered);
-    }
-
-    function filterCatalogMatches(cat, btn) {
-      currentCatalogFilter = cat;
-      if (btn) {
-        btn.parentElement.querySelectorAll(".filter-chip").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-      }
-      const filtered = cat === "ALL" ? MATCHES : MATCHES.filter(m => m.cat === cat);
-      renderMatchCards("catalogMatchesContainer", filtered);
-    }
-
-    function renderRecentWinners() {
-      const c = document.getElementById("recentWinnersList");
-      if (!c) return;
-      c.innerHTML = RECENT_WINNERS.map(w => `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 0.78rem; border-bottom: 1px dashed rgba(255,255,255,0.08);">
-          <div>
-            <strong style="color: #fff; font-family: 'Chakra Petch', sans-serif;">${w.name}</strong>
-            <span style="color: var(--text-muted); font-size: 0.68rem; margin-left: 4px;">(${w.mode})</span>
-          </div>
-          <div style="font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--gold);">
-            + ৳${w.amount}
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function renderLeaderboard() {
-      const c = document.getElementById("leaderboardContainer");
-      if (!c) return;
-      c.innerHTML = LEADERBOARD_DATA.map(p => {
-        let rankBadge = `<span style="width: 22px; font-weight: 800; font-family: 'JetBrains Mono', monospace;">#${p.rank}</span>`;
-        if (p.rank === 1) rankBadge = `<span style="color: var(--gold); font-size: 1.1rem;">🥇</span>`;
-        if (p.rank === 2) rankBadge = `<span style="color: #e2e8f0; font-size: 1.1rem;">🥈</span>`;
-        if (p.rank === 3) rankBadge = `<span style="color: #cd7f32; font-size: 1.1rem;">🥉</span>`;
-        return `
-          <div class="arena-card" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 0;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              ${rankBadge}
-              <div>
-                <strong style="font-family: 'Chakra Petch', sans-serif; font-size: 0.88rem; color: #fff;">${p.name}</strong>
-                <div style="font-size: 0.68rem; color: var(--text-muted);">${p.matches} ম্যাচ · ${p.kills} কিলস</div>
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <strong style="font-family: 'JetBrains Mono', monospace; color: var(--gold); font-size: 0.9rem;">৳${p.earnings.toLocaleString()}</strong>
-              <div style="font-size: 0.65rem; color: var(--green);">${p.won} উইন</div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderTxHistory() {
-      const c = document.getElementById("txHistoryContainer");
-      if (!c) return;
-      c.innerHTML = txHistory.map(t => `
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: rgba(3, 8, 22, 0.4); border-radius: 8px; font-size: 0.78rem;">
-          <div>
-            <strong style="color: #fff; display: block;">${t.title}</strong>
-            <span style="color: var(--text-muted); font-size: 0.68rem;">${t.time}</span>
-          </div>
-          <div style="text-align: right;">
-            <strong style="font-family: 'JetBrains Mono', monospace; color: ${t.color};">${t.amount}</strong>
-            <div style="color: var(--green); font-size: 0.65rem;">${t.status}</div>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    // ==========================================
-    // 5. TAB & NAVIGATION HANDLERS
-    // ==========================================
-    function switchTab(idx, subAction) {
-      currentTab = idx;
-      const tabIds = ["tabHome", "tabMatches", "tabWallet", "tabLeaderboard", "tabProfile"];
-      tabIds.forEach((id, i) => {
-        const el = document.getElementById(id);
-        if (el) el.classList.toggle("active", i === idx);
+      el.querySelectorAll(".match-card").forEach(card => {
+        card.addEventListener("click", () => openMatchModal(card.dataset.matchId));
       });
-      const navItems = document.querySelectorAll(".nav-tab-item");
-      navItems.forEach((btn, i) => {
-        btn.classList.toggle("active", i === idx);
-      });
-      window.scrollTo(0, 0);
-
-      if (idx === 2 && subAction) {
-        setWalletSubTab(subAction);
-      }
     }
 
-    function setWalletSubTab(type) {
-      const depSec = document.getElementById("walletDepositSection");
-      const wthSec = document.getElementById("walletWithdrawSection");
-      const depBtn = document.getElementById("btnSubDeposit");
-      const wthBtn = document.getElementById("btnSubWithdraw");
-      if (type === "deposit") {
-        depSec.style.display = "block";
-        wthSec.style.display = "none";
-        depBtn.style.background = "linear-gradient(135deg, #ff5a1f, #ff7a45)";
-        depBtn.style.color = "#fff";
-        wthBtn.style.background = "var(--surface-variant)";
-        wthBtn.style.color = "var(--text-muted)";
-      } else {
-        depSec.style.display = "none";
-        wthSec.style.display = "block";
-        wthBtn.style.background = "linear-gradient(135deg, var(--gold), #ffaa00)";
-        wthBtn.style.color = "#030816";
-        depBtn.style.background = "var(--surface-variant)";
-        depBtn.style.color = "var(--text-muted)";
-      }
-    }
-
-    // ==========================================
-    // 6. MATCH JOINING WITH TWO-WAY FIRESTORE SYNC
-    // ==========================================
-    function openMatchModal(id) {
-      const m = MATCHES.find(x => x.id === id);
+    function openMatchModal(docId) {
+      const m = MATCHES.find(x => x.docId === docId);
       if (!m) return;
       selectedMatch = m;
-      document.getElementById("modalMatchTitle").textContent = `${m.title} (#${m.id})`;
-      document.getElementById("modalEntryFee").textContent = "৳" + m.fee;
-      document.getElementById("modalPerKill").textContent = m.kill > 0 ? "৳" + m.kill : "—";
-      document.getElementById("modalPrize").textContent = "৳" + m.prize;
-      document.getElementById("modalProofReminder").style.display = m.isBr ? "none" : "flex";
-
-      const rStatus = document.getElementById("modalRoomStatus");
-      const rId = document.getElementById("modalRoomId");
-      const rPass = document.getElementById("modalRoomPass");
-      if (m.roomId) {
-        rStatus.textContent = "রুম আইডি আনলক হয়েছে ✓";
-        rStatus.style.color = "var(--green)";
-        rId.textContent = m.roomId;
-        rPass.textContent = m.roomPassword || "1234";
-      } else {
-        rStatus.textContent = "ম্যাচ শুরুর আগে আনলক হবে";
-        rStatus.style.color = "var(--gold)";
-        rId.textContent = "—";
-        rPass.textContent = "—";
-      }
-
-      let prizesHtml = "";
-      if (m.isBr) {
-        prizesHtml = `
-          ১ম স্থান (Booyah): ৳২০০<br />
-          ২য় স্থান: ৳১২০ &nbsp;|&nbsp; ৩য় স্থান: ৳৮০<br />
-          ৪র্থ স্থান: ৳৬০ &nbsp;|&nbsp; ৫ম স্থান: ৳৪০<br />
-          প্রতি কিল: ৳১০ (সরাসরি উইনিং একাউন্টে যোগ হবে)
-        `;
-      } else {
-        prizesHtml = `
-          বিজয়ী টিম/প্লেয়ার পুরস্কার: ৳${m.prize}<br />
-          ম্যাচ শেষে উইনিং ব্যালেন্স যোগ হবে। দেরি হলে স্ক্রিনশট প্রুফ দিন।
-        `;
-      }
-      document.getElementById("modalPrizeList").innerHTML = prizesHtml;
-      document.getElementById("btnJoinMatchModal").textContent = `ম্যাচে জয়েন করুন (৳${m.fee})`;
-      document.getElementById("matchModalBackdrop").classList.add("open");
+      $("modalMatchTitle").textContent = `${m.title} (#${m.id})`;
+      $("modalEntryFee").textContent = `৳${m.fee}`;
+      $("modalPerKill").textContent = m.kill > 0 ? `৳${m.kill}` : "—";
+      $("modalPrize").textContent = `৳${m.prize}`;
+      $("modalRoomStatus").textContent = m.roomId ? "আনলক হয়েছে ✓" : "ম্যাচ শুরুর আগে আনলক হবে";
+      $("modalRoomStatus").style.color = m.roomId ? "var(--green)" : "var(--gold)";
+      $("modalRoomId").textContent = m.roomId || "—";
+      $("modalRoomPass").textContent = m.roomPassword || "—";
+      $("joinIgnInput").value = userProfile?.gamerTag || "";
+      $("btnJoinMatchModal").textContent = m.status === "OPEN" ? `ম্যাচে জয়েন করুন (৳${m.fee})` : "জয়েন বন্ধ আছে";
+      $("btnJoinMatchModal").disabled = m.status !== "OPEN" || m.joined >= m.slots;
+      openModal("matchModalBackdrop");
     }
 
-    function closeMatchModal(e) {
-      if (!e || e.target.id === "matchModalBackdrop" || e.target.classList.contains("modal-close")) {
-        document.getElementById("matchModalBackdrop").classList.remove("open");
-      }
-    }
-
-    function handleJoinMatchLive() {
+    async function handleJoinMatch() {
       if (!selectedMatch) return;
-      if (depBal < selectedMatch.fee) {
-        showToast("পর্যাপ্ত ডিপোজিট ব্যালেন্স নেই। প্রথমে ডিপোজিট করুন।");
-        closeMatchModal();
+      if (!currentUser || !userProfile) {
+        closeModal("matchModalBackdrop");
+        openModal("authModalBackdrop");
+        showToast("ম্যাচে জয়েন করতে গুগল দিয়ে লগ ইন করুন।");
+        return;
+      }
+      const ign = $("joinIgnInput").value.trim() || userProfile.gamerTag;
+      if (ign.length < 2) { showToast("সঠিক In-Game Name দিন।"); return; }
+
+      const fee = Number(selectedMatch.fee || 0);
+      const dep = Number(userProfile.balance || 0);
+      const win = Number(userProfile.winningBalance || 0);
+      if (dep + win < fee) {
+        showToast("পর্যাপ্ত ব্যালেন্স নেই। প্রথমে ডিপোজিট করুন।");
+        closeModal("matchModalBackdrop");
         switchTab(2, "deposit");
         return;
       }
-
-      // Deduct balance
-      depBal -= selectedMatch.fee;
-      selectedMatch.joined = Math.min(selectedMatch.slots, selectedMatch.joined + 1);
-
-      // Ledger history entry
-      txHistory.unshift({
-        id: "TX-" + Date.now(),
-        type: "ENTRY_FEE",
-        title: `${selectedMatch.title} এন্ট্রি ফি`,
-        amount: `- ৳${selectedMatch.fee}`,
-        time: "এইমাত্র",
-        status: "COMPLETED",
-        color: "#FF5A1F"
-      });
-
-      updateBalanceDisplays();
-      renderTxHistory();
-      renderMatchCards("homeMatchesContainer", MATCHES);
-      renderMatchCards("catalogMatchesContainer", MATCHES);
-
-      // Real-time Firestore write if connected:
-      if (fbDb && selectedMatch.docId) {
-        try {
-          const matchRef = fbDb.collection("tournaments").doc(selectedMatch.docId);
-          matchRef.update({
-            joinedCount: firebase.firestore.FieldValue.increment(1),
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).then(() => {
-            console.log("[Firestore] Joined match synced live to Android App!");
-          }).catch(e => console.warn("[Firestore] Join update warning", e));
-        } catch (err) {
-          console.warn("[Firestore] Join err", err);
-        }
-      }
-
-      closeMatchModal();
-      showToast(`ম্যাচে সফলভাবে জয়েন করেছেন! স্লট #${selectedMatch.joined} বরাদ্দ হয়েছে।`);
-    }
-
-    // ==========================================
-    // 7. WALLET TRANSACTIONS (DEPOSIT & WITHDRAW)
-    // ==========================================
-    function handleDepositSubmit() {
-      const amt = parseInt(document.getElementById("depAmount").value, 10);
-      const trx = document.getElementById("depTrxId").value.trim().toUpperCase();
-      const prov = document.getElementById("depProvider").value;
-      if (!amt || amt < 20) {
-        showToast("সঠিক পরিমাণ লিখুন (সর্বনিম্ন ৳২০)।");
-        return;
-      }
-      if (!trx || trx.length < 6) {
-        showToast("সঠিক Transaction ID (TrxID) লিখুন।");
+      if (selectedMatch.joined >= selectedMatch.slots) {
+        showToast("এই ম্যাচের সব স্লট পূর্ণ হয়ে গেছে।");
         return;
       }
 
-      // Add to admin verification queue
-      const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
-      adminPendingRequests.unshift({
-        id: reqId,
-        userTag: "BATTLE_PRO_99",
-        type: "DEPOSIT",
-        provider: prov,
-        amount: amt,
-        trxId: trx,
-        time: "এইমাত্র",
-        status: "PENDING"
-      });
+      const btn = $("btnJoinMatchModal");
+      btn.disabled = true;
+      try {
+        const useDep = Math.min(dep, fee);
+        const useWin = fee - useDep;
+        const newSlot = selectedMatch.joined + 1;
+        const regId = `${selectedMatch.docId}_${Date.now()}`;
+        const now = serverTimestamp();
 
-      // Local ledger entry
-      txHistory.unshift({
-        id: "TX-" + Date.now(),
-        type: "DEPOSIT",
-        title: `${prov} ডিপোজিট (Trx: ${trx.substring(0, 6)}…)`,
-        amount: `+ ৳${amt}`,
-        time: "এইমাত্র",
-        status: "PENDING",
-        color: "#00E676"
-      });
-
-      // Write to Firestore /walletRequests if available:
-      if (fbDb) {
-        try {
-          fbDb.collection("walletRequests").doc(reqId).set({
-            userId: "BA-78192",
-            playerTag: "BATTLE_PRO_99",
-            txType: "DEPOSIT",
-            amount: amt,
-            provider: prov,
-            reference: trx,
-            note: "Web deposit request",
-            status: "PENDING",
-            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).then(() => {
-            console.log("[Firestore] Deposit request sent to Android Admin Panel!");
-          }).catch(e => console.warn("[Firestore] Deposit req warning", e));
-        } catch (err) {
-          console.warn(err);
-        }
-      }
-
-      renderTxHistory();
-      renderAdminRequests();
-      document.getElementById("depAmount").value = "";
-      document.getElementById("depTrxId").value = "";
-      showToast("ডিপোজিট রিকোয়েস্ট জমা হয়েছে! অ্যাডমিন ভেরিফাই করলেই ব্যালেন্স যোগ হবে।");
-    }
-
-    function handleWithdrawSubmit() {
-      const amt = parseInt(document.getElementById("wthAmount").value, 10);
-      const num = document.getElementById("wthNumber").value.trim();
-      const prov = document.getElementById("wthProvider").value;
-      if (!amt || amt < 100) {
-        showToast("সর্বনিম্ন উইথড্র ৳১০০ হতে হবে।");
-        return;
-      }
-      if (amt > winBal) {
-        showToast("উইনিং ব্যালেন্সে পর্যাপ্ত টাকা নেই।");
-        return;
-      }
-      if (!num || num.length < 11) {
-        showToast("১১ ডিজিটের মোবাইল নাম্বার দিন।");
-        return;
-      }
-
-      winBal -= amt;
-      const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
-      adminPendingRequests.unshift({
-        id: reqId,
-        userTag: "BATTLE_PRO_99",
-        type: "WITHDRAW",
-        provider: prov,
-        amount: amt,
-        account: num,
-        time: "এইমাত্র",
-        status: "PENDING"
-      });
-
-      txHistory.unshift({
-        id: "TX-" + Date.now(),
-        type: "WITHDRAW",
-        title: `${prov} উইথড্র (${num.substring(0, 3)}…${num.slice(-3)})`,
-        amount: `- ৳${amt}`,
-        time: "এইমাত্র",
-        status: "PENDING",
-        color: "#FFC93C"
-      });
-
-      // Write to Firestore /walletRequests if available:
-      if (fbDb) {
-        try {
-          fbDb.collection("walletRequests").doc(reqId).set({
-            userId: "BA-78192",
-            playerTag: "BATTLE_PRO_99",
-            txType: "WITHDRAWAL",
-            amount: amt,
-            provider: prov,
-            reference: "WTH-" + Date.now(),
-            accountNumber: num,
-            note: "Web withdrawal request",
-            status: "PENDING",
-            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).catch(e => console.warn(e));
-        } catch (err) {
-          console.warn(err);
-        }
-      }
-
-      updateBalanceDisplays();
-      renderTxHistory();
-      renderAdminRequests();
-      document.getElementById("wthAmount").value = "";
-      document.getElementById("wthNumber").value = "";
-      showToast("উইথড্র রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে!");
-    }
-
-    // ==========================================
-    // 8. ADMIN CONTROL PANEL LOGIC & ACTIONS
-    // ==========================================
-    function openAdminModal() {
-      renderAdminMatches();
-      renderAdminRequests();
-      renderAdminUsers();
-      document.getElementById("adminModalBackdrop").classList.add("open");
-    }
-
-    function closeAdminModal(e) {
-      if (!e || e.target.id === "adminModalBackdrop" || e.target.classList.contains("modal-close")) {
-        document.getElementById("adminModalBackdrop").classList.remove("open");
+        const batch = writeBatch(db);
+        batch.update(doc(db, "tournaments", selectedMatch.docId), {
+          joinedCount: increment(1),
+          updatedAt: now
+        });
+        batch.set(doc(db, "tournaments", selectedMatch.docId, "participants", currentUser.uid), {
+          userId: currentUser.uid,
+          gamerTag: ign.slice(0, 80),
+          slotNumber: newSlot,
+          slotCount: 1,
+          visibility: "PUBLIC",
+          createdAt: now
+        });
+        batch.set(doc(db, "users", currentUser.uid, "registrations", regId), {
+          userId: currentUser.uid,
+          matchId: selectedMatch.docId,
+          modeId: selectedMatch.modeId || "MODE_BR_SOLO",
+          matchTitle: selectedMatch.title,
+          mapName: selectedMatch.map,
+          matchType: selectedMatch.type,
+          entryFee: fee,
+          totalPrize: selectedMatch.prize,
+          perKill: selectedMatch.kill,
+          inGameName: ign.slice(0, 80),
+          slotNumber: newSlot,
+          slotCount: 1,
+          scheduleLabel: selectedMatch.time,
+          roomId: selectedMatch.roomId || "",
+          roomPassword: selectedMatch.roomPassword || "",
+          status: "UPCOMING",
+          createdAt: now,
+          updatedAt: now
+        });
+        batch.update(doc(db, "users", currentUser.uid), {
+          balance: dep - useDep,
+          winningBalance: win - useWin,
+          matchesPlayed: Number(userProfile.matchesPlayed || 0) + 1,
+          updatedAt: now
+        });
+        batch.set(doc(db, "walletRequests", `ENT_${Date.now()}`), {
+          userId: currentUser.uid,
+          playerTag: ign.slice(0, 40),
+          txType: "ENTRY_FEE",
+          amount: fee,
+          provider: "Wallet",
+          reference: selectedMatch.id.slice(0, 64),
+          note: `${selectedMatch.title} (#${newSlot})`.slice(0, 160),
+          status: "COMPLETED",
+          createdAt: now,
+          updatedAt: now
+        });
+        await batch.commit();
+        closeModal("matchModalBackdrop");
+        showToast(`সফলভাবে জয়েন করেছেন! স্লট #${newSlot} — অ্যাপ ও ওয়েবে সিঙ্ক হয়েছে।`);
+      } catch (e) {
+        console.error(e);
+        showToast("জয়েন করা যায়নি: " + (e.message || "অনুগ্রহ করে আবার চেষ্টা করুন।"));
+      } finally {
+        btn.disabled = false;
       }
     }
 
-    function switchAdminTab(tabKey, btn) {
-      const tabs = ["matches", "requests", "payments", "users", "broadcast"];
-      tabs.forEach(t => {
-        const el = document.getElementById("adminTab" + t.charAt(0).toUpperCase() + t.slice(1));
-        if (el) el.style.display = t === tabKey ? "block" : "none";
-      });
-      document.querySelectorAll(".admin-tab-btn").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
+    async function handleDepositSubmit() {
+      if (!currentUser || !userProfile) { openModal("authModalBackdrop"); showToast("আগে গুগল দিয়ে লগ ইন করুন।"); return; }
+      const prov = $("depProvider").value;
+      const amt = parseInt($("depAmount").value, 10);
+      const trx = $("depTrxId").value.trim().toUpperCase();
+      if (!amt || amt < 50) { showToast("সর্বনিম্ন ডিপোজিট ৳৫০।"); return; }
+      if (!/^[A-Z0-9_-]{6,24}$/.test(trx)) { showToast("সঠিক TrxID দিন (৬–২৪ অক্ষর/সংখ্যা)।"); return; }
+      try {
+        const now = serverTimestamp();
+        const batch = writeBatch(db);
+        const trxKey = `${trx}_${amt}`;
+        batch.set(doc(db, "usedTrxIds", trxKey), {
+          userId: currentUser.uid, amount: amt, provider: prov, trxId: trx, createdAt: now
+        });
+        batch.set(doc(db, "walletRequests", `DEP_${Date.now()}`), {
+          userId: currentUser.uid,
+          playerTag: (userProfile.gamerTag || "PLAYER").slice(0, 40),
+          txType: "DEPOSIT",
+          amount: amt,
+          provider: prov,
+          reference: trx,
+          note: "Web deposit request",
+          status: "PENDING",
+          createdAt: now,
+          updatedAt: now
+        });
+        await batch.commit();
+        $("depAmount").value = "";
+        $("depTrxId").value = "";
+        showToast("ডিপোজিট রিকোয়েস্ট জমা হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলেই ব্যালেন্স যোগ হবে।");
+      } catch (e) {
+        console.error(e);
+        showToast("ডিপোজিট সাবমিট ব্যর্থ হয়েছে (TrxID আগে ব্যবহৃত হতে পারে)।");
+      }
     }
 
-    function handleAdminCreateMatch() {
-      const code = document.getElementById("admNewMatchCode").value.trim().toUpperCase() || "FF-" + Math.floor(8000 + Math.random() * 1000);
-      const title = document.getElementById("admNewTitle").value.trim();
-      const cat = document.getElementById("admNewCat").value;
-      const map = document.getElementById("admNewMap").value.trim() || "Bermuda";
-      const type = document.getElementById("admNewType").value;
-      const slots = parseInt(document.getElementById("admNewSlots").value, 10) || 48;
-      const fee = parseInt(document.getElementById("admNewFee").value, 10) || 20;
-      const kill = parseInt(document.getElementById("admNewKill").value, 10) || 10;
-      const prize = parseInt(document.getElementById("admNewPrize").value, 10) || 500;
-      const time = document.getElementById("admNewTime").value.trim() || "আজ রাত ৯:০০ টা";
-
-      if (!title) {
-        showToast("টুর্নামেন্টের নাম লিখুন।");
-        return;
+    async function handleWithdrawSubmit() {
+      if (!currentUser || !userProfile) { openModal("authModalBackdrop"); showToast("আগে গুগল দিয়ে লগ ইন করুন।"); return; }
+      const prov = $("wthProvider").value;
+      const amt = parseInt($("wthAmount").value, 10);
+      const num = $("wthNumber").value.trim();
+      const maxLim = paymentConfig.withdrawMaxLimit === 0 ? 100000 : (paymentConfig.withdrawMaxLimit || 2000);
+      if (!amt || amt < 100 || amt > maxLim) { showToast(`উইথড্র পরিমাণ ৳১০০–৳${maxLim} এর মধ্যে দিন।`); return; }
+      if (amt > Number(userProfile.winningBalance || 0)) { showToast("উইনিং ব্যালেন্সে পর্যাপ্ত টাকা নেই।"); return; }
+      if (!/^01\d{9}$/.test(num)) { showToast("সঠিক ১১ ডিজিটের নাম্বার দিন।"); return; }
+      try {
+        const now = serverTimestamp();
+        const batch = writeBatch(db);
+        batch.update(doc(db, "users", currentUser.uid), {
+          winningBalance: Number(userProfile.winningBalance || 0) - amt,
+          updatedAt: now
+        });
+        batch.set(doc(db, "walletRequests", `WTH_${Date.now()}`), {
+          userId: currentUser.uid,
+          playerTag: (userProfile.gamerTag || "PLAYER").slice(0, 40),
+          txType: "WITHDRAWAL",
+          amount: amt,
+          provider: prov,
+          reference: `WTH${Date.now()}`,
+          accountNumber: num,
+          note: "Web withdraw request",
+          status: "PENDING",
+          createdAt: now,
+          updatedAt: now
+        });
+        await batch.commit();
+        $("wthAmount").value = "";
+        $("wthNumber").value = "";
+        showToast("উইথড্র রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে!");
+      } catch (e) {
+        console.error(e);
+        showToast("উইথড্র রিকোয়েস্ট পাঠানো যায়নি।");
       }
+    }
 
-      const newMatch = {
-        id: code,
-        docId: "match_" + Date.now(),
-        cat: cat,
-        title: title,
-        sub: `${map} · প্রতি কিল ৳${kill}`,
-        fee: fee,
-        kill: kill,
-        prize: prize,
-        slots: slots,
-        joined: 0,
-        status: "OPEN",
-        map: map,
-        type: type,
-        time: time,
-        roomId: "",
-        roomPassword: "",
-        isBr: slots > 12
-      };
+    // Public Firestore Streams (Live even before login!)
+    function startPublicStreams() {
+      onSnapshot(query(collection(db, "tournaments"), where("visibility", "==", "PUBLIC")), snap => {
+        const list = [];
+        snap.forEach(dSnap => {
+          const d = dSnap.data();
+          list.push({
+            docId: dSnap.id,
+            id: d.matchCode || dSnap.id,
+            modeId: d.modeId || "MODE_BR_SOLO",
+            cat: (d.platform === "EFOOTBALL" || String(d.modeId || "").includes("EF")) ? "EFOOTBALL" : "FREE_FIRE",
+            title: d.title || "Tournament",
+            map: d.mapName || "Bermuda",
+            type: d.matchType || "Solo",
+            time: d.scheduleLabel || "শীঘ্রই",
+            fee: Number(d.entryFee || 0),
+            kill: Number(d.perKill || 0),
+            prize: Number(d.totalPrize || 0),
+            slots: Number(d.maxSlots || 48),
+            joined: Number(d.joinedCount || 0),
+            status: d.status || "OPEN",
+            roomId: d.roomId || "",
+            roomPassword: d.roomPassword || ""
+          });
+        });
+        MATCHES = list;
+        renderMatches("homeMatchesContainer", homeFilter);
+        renderMatches("catalogMatchesContainer", catalogFilter);
+        if (isAdmin) renderAdminMatches();
+        setSyncStatus(true, "লাইভ সিঙ্ক চালু");
+      }, err => {
+        console.warn("[Firestore] tournaments error:", err);
+        setSyncStatus(false, "অফলাইন / কানেকশন ত্রুটি");
+      });
 
-      MATCHES.unshift(newMatch);
-      filterHomeMatches(currentFilter);
-      filterCatalogMatches(currentCatalogFilter);
-      renderAdminMatches();
+      onSnapshot(doc(db, "config", "payments"), snap => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        paymentConfig = { ...paymentConfig, ...d };
+        $("bkashNumVal").textContent = d.bkashNumber || "সেট করা হয়নি";
+        $("nagadNumVal").textContent = d.nagadNumber || "সেট করা হয়নি";
+        $("rocketNumVal").textContent = d.rocketNumber || "সেট করা হয়নি";
+        $("marqueeNotice").textContent = d.announcement || "Battle Arena লাইভ টুর্নামেন্টে স্বাগতম!";
+        $("admBkashInput").value = d.bkashNumber || "";
+        $("admNagadInput").value = d.nagadNumber || "";
+        $("admRocketInput").value = d.rocketNumber || "";
+        $("admNoticeInput").value = d.announcement || "";
+      });
 
-      // Write to Firestore /tournaments so Android App receives it immediately!
-      if (fbDb) {
-        try {
-          fbDb.collection("tournaments").doc(newMatch.docId).set({
-            matchCode: code,
-            modeId: cat === "FREE_FIRE" ? "MODE_BR_SOLO" : "MODE_EF_1V1",
-            title: title,
-            scheduleLabel: time,
-            mapName: map,
-            matchType: type,
-            platform: cat,
-            totalPrize: prize,
-            perKill: kill,
-            entryFee: fee,
-            joinedCount: 0,
-            maxSlots: slots,
-            roomId: "",
-            roomPassword: "",
-            status: "OPEN",
-            visibility: "PUBLIC",
-            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).then(() => {
-            console.log("[Firestore] Created tournament live synced to Android!");
-          }).catch(e => console.warn(e));
-        } catch (err) {
-          console.warn(err);
-        }
-      }
+      onSnapshot(query(collection(db, "leaderboard"), where("visibility", "==", "PUBLIC")), snap => {
+        const rows = [];
+        snap.forEach(s => rows.push(s.data()));
+        rows.sort((a, b) => Number(b.monthlyEarnings || 0) - Number(a.monthlyEarnings || 0));
+        const c = $("leaderboardContainer");
+        if (rows.length === 0) { c.innerHTML = `<div class="empty-state">লিডারবোর্ডে এখনো কোনো প্লেয়ার নেই।</div>`; return; }
+        c.innerHTML = rows.slice(0, 30).map((p, i) => {
+          const badge = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`;
+          return `
+            <div class="arena-card" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin:0;">
+              <div style="display:flex;align-items:center;gap:9px;">
+                <span style="font-size:1rem;min-width:24px;text-align:center;">${badge}</span>
+                <div><strong style="font-family:'Chakra Petch',sans-serif;">${esc(p.gamerTag || "PLAYER")}</strong>
+                <div style="font-size:0.68rem;color:var(--text-muted);">${esc(p.monthlyMatches || 0)} ম্যাচ</div></div>
+              </div>
+              <strong style="font-family:'JetBrains Mono',monospace;color:var(--gold);">৳${esc(p.monthlyEarnings || 0)}</strong>
+            </div>`;
+        }).join("");
+      });
 
-      document.getElementById("admNewTitle").value = "";
-      showToast("নতুন টুর্নামেন্ট সফলভাবে পাবলিশ হয়েছে!");
+      onSnapshot(query(collection(db, "recentWins"), where("visibility", "==", "PUBLIC")), snap => {
+        const rows = [];
+        snap.forEach(s => rows.push(s.data()));
+        const c = $("recentWinnersList");
+        if (rows.length === 0) { c.innerHTML = `<div class="empty-state" style="padding:8px;">কোনো রিসেন্ট উইনার নেই।</div>`; return; }
+        c.innerHTML = rows.slice(0, 6).map(w => `
+          <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:0.78rem;border-bottom:1px dashed rgba(148,163,184,0.2);">
+            <span><strong>${esc(w.gamerTag)}</strong> <span style="color:var(--text-muted);font-size:0.7rem;">(${esc(w.modeLabel)} #${esc(w.matchCode)})</span></span>
+            <strong style="color:var(--gold);font-family:'JetBrains Mono',monospace;">+৳${esc(w.amount)}</strong>
+          </div>`).join("");
+      });
+
+      onSnapshot(query(collection(db, "notifications"), where("visibility", "==", "PUBLIC")), snap => {
+        const rows = [];
+        snap.forEach(s => rows.push(s.data()));
+        const c = $("liveNotificationsList");
+        if (rows.length === 0) { c.innerHTML = `<div class="empty-state">কোনো নোটিফিকেশন নেই।</div>`; return; }
+        c.innerHTML = rows.slice(0, 15).map(n => `
+          <div class="arena-card" style="padding:10px;margin:0;background:rgba(3,8,22,0.5);">
+            <strong style="font-size:0.8rem;color:var(--cyan);">📢 ${esc(n.title)}</strong>
+            <p style="font-size:0.74rem;color:#cbd5e1;margin-top:2px;">${esc(n.message)}</p>
+          </div>`).join("");
+      });
+    }
+
+    // Verified Admin Streams (only active for rifaddahned@gmail.com or active moderator)
+    function stopAdminStreams() {
+      adminUnsubs.forEach(u => u && u());
+      adminUnsubs = [];
+    }
+
+    function startAdminStreams() {
+      stopAdminStreams();
+      adminUnsubs.push(onSnapshot(collection(db, "walletRequests"), snap => {
+        const reqs = [];
+        snap.forEach(dSnap => reqs.push({ docId: dSnap.id, ...dSnap.data() }));
+        const pending = reqs.filter(r => r.status === "PENDING");
+        const c = $("adminRequestsList");
+        if (pending.length === 0) { c.innerHTML = `<div class="empty-state">কোনো পেন্ডিং রিকোয়েস্ট নেই।</div>`; return; }
+        c.innerHTML = pending.map(r => `
+          <div class="arena-card" style="padding:10px;margin:0;background:rgba(3,8,22,0.55);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:0.8rem;"><strong style="color:${r.txType === "DEPOSIT" ? "var(--green)" : "var(--gold)"};">${esc(r.txType)}</strong> · ${esc(r.playerTag)} · ৳${esc(r.amount)} (${esc(r.provider)})</div>
+              <div style="font-size:0.68rem;color:#93afda;font-family:'JetBrains Mono',monospace;">${esc(r.accountNumber || r.reference)}</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="adm-approve-btn" data-id="${esc(r.docId)}" style="background:var(--green);color:#030816;border:none;padding:5px 8px;border-radius:6px;font-size:0.7rem;font-weight:800;cursor:pointer;">অ্যাপ্রুভ</button>
+              <button type="button" class="adm-reject-btn" data-id="${esc(r.docId)}" style="background:rgba(255,61,90,0.2);color:var(--red);border:1px solid var(--red);padding:5px 8px;border-radius:6px;font-size:0.7rem;font-weight:800;cursor:pointer;">রিজেক্ট</button>
+            </div>
+          </div>`).join("");
+        c.querySelectorAll(".adm-approve-btn").forEach(b => b.addEventListener("click", () => adminProcessReq(pending.find(x => x.docId === b.dataset.id), "COMPLETED")));
+        c.querySelectorAll(".adm-reject-btn").forEach(b => b.addEventListener("click", () => adminProcessReq(pending.find(x => x.docId === b.dataset.id), "REJECTED")));
+      }));
     }
 
     function renderAdminMatches() {
-      const c = document.getElementById("adminMatchesList");
-      if (!c) return;
+      const c = $("adminMatchesList");
       c.innerHTML = MATCHES.map(m => `
-        <div class="arena-card" style="padding: 10px; margin: 0; background: rgba(3, 8, 22, 0.6);">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <div>
-              <strong style="color: #fff; font-size: 0.85rem;">${m.title} (#${m.id})</strong>
-              <span style="font-size: 0.68rem; color: var(--cyan); margin-left: 6px;">${m.joined}/${m.slots} প্লেয়ার</span>
-            </div>
-            <span class="badge-status ${m.status === 'OPEN' ? 'open' : (m.status === 'PLAYING' ? 'playing' : 'completed')}">${m.status}</span>
+        <div class="arena-card" style="padding:10px;margin:0;background:rgba(3,8,22,0.55);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:0.82rem;">${esc(m.title)} (#${esc(m.id)}) · ${esc(m.joined)}/${esc(m.slots)}</strong>
+            <span class="badge-status ${m.status === "OPEN" ? "open" : m.status === "PLAYING" ? "playing" : "completed"}">${esc(m.status)}</span>
           </div>
-
-          <!-- Room Credentials Input -->
-          <div class="admin-grid-2" style="margin-bottom: 6px;">
-            <input type="text" class="admin-input" placeholder="Room ID" value="${m.roomId || ''}" id="admRoomId_${m.id}" />
-            <input type="text" class="admin-input" placeholder="Room Pass" value="${m.roomPassword || ''}" id="admRoomPass_${m.id}" />
+          <div class="admin-grid-2" style="margin-bottom:6px;">
+            <input class="admin-input" placeholder="Room ID" value="${esc(m.roomId)}" id="rId_${esc(m.docId)}" />
+            <input class="admin-input" placeholder="Room Pass" value="${esc(m.roomPassword)}" id="rPass_${esc(m.docId)}" />
           </div>
-          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <button onclick="handleAdminUpdateRoom('${m.id}')" style="background: var(--cyan); color: #030816; border: none; padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
-              🔑 রুম তথ্য সেভ
-            </button>
-            <button onclick="handleAdminSetStatus('${m.id}', 'PLAYING')" style="background: var(--gold); color: #030816; border: none; padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
-              ▶️ লাইভ করুন
-            </button>
-            <button onclick="handleAdminSetStatus('${m.id}', 'COMPLETED')" style="background: var(--green); color: #030816; border: none; padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
-              ✅ সমাপ্ত ঘোষণা
-            </button>
-            <button onclick="handleAdminDeleteMatch('${m.id}')" style="background: rgba(255, 61, 90, 0.2); color: var(--red); border: 1px solid var(--red); padding: 4px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer;">
-              🗑️ ডিলিট
-            </button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" data-act="room" data-doc="${esc(m.docId)}" style="background:var(--cyan);color:#030816;border:none;padding:4px 8px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;">🔑 রুম সেভ</button>
+            <button type="button" data-act="live" data-doc="${esc(m.docId)}" style="background:var(--gold);color:#030816;border:none;padding:4px 8px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;">▶️ লাইভ</button>
+            <button type="button" data-act="done" data-doc="${esc(m.docId)}" style="background:var(--green);color:#030816;border:none;padding:4px 8px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;">✅ শেষ</button>
+            <button type="button" data-act="del" data-doc="${esc(m.docId)}" style="background:rgba(255,61,90,0.2);color:var(--red);border:1px solid var(--red);padding:4px 8px;border-radius:6px;font-size:0.7rem;font-weight:700;cursor:pointer;">🗑️ ডিলিট</button>
           </div>
-        </div>
-      `).join("");
-    }
-
-    function handleAdminUpdateRoom(matchId) {
-      const rId = document.getElementById("admRoomId_" + matchId).value.trim();
-      const rPass = document.getElementById("admRoomPass_" + matchId).value.trim();
-      const m = MATCHES.find(x => x.id === matchId);
-      if (m) {
-        m.roomId = rId;
-        m.roomPassword = rPass;
-      }
-      if (fbDb && m && m.docId) {
-        fbDb.collection("tournaments").doc(m.docId).update({
-          roomId: rId,
-          roomPassword: rPass,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }).catch(e => console.warn(e));
-      }
-      showToast(`ম্যাচ #${matchId} এর রুম তথ্য আপডেট হয়েছে!`);
-    }
-
-    function handleAdminSetStatus(matchId, newStatus) {
-      const m = MATCHES.find(x => x.id === matchId);
-      if (m) m.status = newStatus;
-      if (fbDb && m && m.docId) {
-        fbDb.collection("tournaments").doc(m.docId).update({
-          status: newStatus,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }).catch(e => console.warn(e));
-      }
-      renderAdminMatches();
-      filterHomeMatches(currentFilter);
-      filterCatalogMatches(currentCatalogFilter);
-      showToast(`ম্যাচ #${matchId} স্ট্যাটাস ${newStatus} করা হয়েছে!`);
-    }
-
-    function handleAdminDeleteMatch(matchId) {
-      const idx = MATCHES.findIndex(x => x.id === matchId);
-      if (idx !== -1) {
-        const m = MATCHES[idx];
-        MATCHES.splice(idx, 1);
-        if (fbDb && m.docId) {
-          fbDb.collection("tournaments").doc(m.docId).delete().catch(e => console.warn(e));
-        }
-      }
-      renderAdminMatches();
-      filterHomeMatches(currentFilter);
-      filterCatalogMatches(currentCatalogFilter);
-      showToast(`ম্যাচ #${matchId} মুছে ফেলা হয়েছে।`);
-    }
-
-    function renderAdminRequests() {
-      const c = document.getElementById("adminRequestsList");
-      if (!c) return;
-      if (adminPendingRequests.length === 0) {
-        c.innerHTML = '<div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 14px;">কোনো পেন্ডিং রিকোয়েস্ট নেই।</div>';
-        return;
-      }
-      c.innerHTML = adminPendingRequests.map(r => `
-        <div class="arena-card" style="padding: 10px; margin: 0; background: rgba(3, 8, 22, 0.6); display: flex; justify-content: space-between; align-items: center;">
-          <div>
-            <div style="font-size: 0.82rem; color: #fff;">
-              <strong style="color: ${r.type === 'DEPOSIT' ? 'var(--green)' : 'var(--gold)'};">${r.type}:</strong>
-              <span>${r.userTag} — ৳${r.amount} (${r.provider})</span>
-            </div>
-            <div style="font-size: 0.7rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px;">
-              ${r.trxId ? "TrxID: " + r.trxId : "Account: " + r.account} · ${r.time}
-            </div>
-          </div>
-          <div style="display: flex; gap: 6px;">
-            <button onclick="handleAdminApproveReq('${r.id}')" style="background: var(--green); color: #030816; border: none; padding: 5px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; cursor: pointer;">
-              ✅ অ্যাপ্রুভ
-            </button>
-            <button onclick="handleAdminRejectReq('${r.id}')" style="background: rgba(255, 61, 90, 0.2); color: var(--red); border: 1px solid var(--red); padding: 5px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 800; cursor: pointer;">
-              ❌ রিজেক্ট
-            </button>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function handleAdminApproveReq(reqId) {
-      const r = adminPendingRequests.find(x => x.id === reqId);
-      if (!r) return;
-      if (r.type === "DEPOSIT") {
-        depBal += r.amount;
-        updateBalanceDisplays();
-      }
-      adminPendingRequests = adminPendingRequests.filter(x => x.id !== reqId);
-      renderAdminRequests();
-
-      if (fbDb && r.docId) {
-        fbDb.collection("walletRequests").doc(r.docId).update({
-          status: "COMPLETED",
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }).catch(e => console.warn(e));
-      }
-      showToast(`রিকোয়েস্ট #${reqId} সফলভাবে অনুমোদন করা হয়েছে!`);
-    }
-
-    function handleAdminRejectReq(reqId) {
-      adminPendingRequests = adminPendingRequests.filter(x => x.id !== reqId);
-      renderAdminRequests();
-      showToast(`রিকোয়েস্ট #${reqId} বাতিল করা হয়েছে।`);
-    }
-
-    function handleAdminSaveConfig() {
-      const bk = document.getElementById("admBkashInput").value.trim();
-      const ng = document.getElementById("admNagadInput").value.trim();
-      const rk = document.getElementById("admRocketInput").value.trim();
-      const notc = document.getElementById("admNoticeInput").value.trim();
-
-      document.getElementById("bkashNumVal").textContent = bk;
-      document.getElementById("nagadNumVal").textContent = ng;
-      document.getElementById("rocketNumVal").textContent = rk;
-      document.getElementById("marqueeNotice").textContent = notc;
-
-      if (fbDb) {
-        fbDb.collection("config").doc("payments").set({
-          bkashNumber: bk,
-          bkashEnabled: true,
-          nagadNumber: ng,
-          nagadEnabled: true,
-          rocketNumber: rk,
-          rocketEnabled: true,
-          announcement: notc,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true }).then(() => {
-          console.log("[Firestore] Config saved and broadcast to all devices!");
-        }).catch(e => console.warn(e));
-      }
-
-      showToast("পেমেন্ট নম্বর ও নোটিশ সফলভাবে সেভ হয়েছে!");
-    }
-
-    function renderAdminUsers() {
-      const c = document.getElementById("adminUsersList");
-      if (!c) return;
-      const users = [
-        { name: "BATTLE_PRO_99", uid: "BA-78192", dep: depBal, win: winBal, role: "PLAYER" },
-        { name: "FF_VAMPIRE", uid: "BA-89102", dep: 50, win: 14500, role: "CHAMPION" },
-        { name: "ROYAL_SNIPER", uid: "BA-66291", dep: 80, win: 11800, role: "PRO" }
-      ];
-      c.innerHTML = users.map(u => `
-        <div class="arena-card" style="padding: 8px 10px; margin: 0; display: flex; justify-content: space-between; align-items: center; background: rgba(3, 8, 22, 0.4);">
-          <div>
-            <strong style="color: #fff; font-size: 0.8rem;">${u.name}</strong>
-            <div style="font-size: 0.68rem; color: var(--text-muted);">UID: ${u.uid} · ডিপোজিট: ৳${u.dep} · উইনিং: ৳${u.win}</div>
-          </div>
-          <button onclick="showToast('ব্যালেন্স আপডেট সম্পন্ন')" style="background: var(--surface-variant); color: var(--cyan); border: 1px solid var(--card-border); padding: 4px 8px; border-radius: 6px; font-size: 0.68rem; cursor: pointer;">
-            ব্যালেন্স অ্যাড
-          </button>
-        </div>
-      `).join("");
-    }
-
-    function filterAdminUsers() {
-      // Filtering helper
-    }
-
-    function handleAdminBroadcast() {
-      const title = document.getElementById("admBroadcastTitle").value.trim();
-      const msg = document.getElementById("admBroadcastMsg").value.trim();
-      if (!title || !msg) {
-        showToast("শিরোনাম ও মেসেজ লিখুন।");
-        return;
-      }
-      if (fbDb) {
-        fbDb.collection("notifications").add({
-          title: title,
-          message: msg,
-          type: "ANNOUNCEMENT",
-          visibility: "PUBLIC",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        }).catch(e => console.warn(e));
-      }
-      document.getElementById("admBroadcastTitle").value = "";
-      document.getElementById("admBroadcastMsg").value = "";
-      showToast("📢 ব্রডকাস্ট নোটিশ সফলভাবে পাঠানো হয়েছে!");
-    }
-
-    // ==========================================
-    // 9. AUTH & DEMO ROLE SWITCHING
-    // ==========================================
-    function openAuthModal() {
-      document.getElementById("authModalBackdrop").classList.add("open");
-    }
-
-    function closeAuthModal(e) {
-      if (!e || e.target.id === "authModalBackdrop" || e.target.classList.contains("modal-close")) {
-        document.getElementById("authModalBackdrop").classList.remove("open");
-      }
-    }
-
-    function handleGoogleSignIn() {
-      if (!fbAuth) {
-        setDemoRole("ADMIN");
-        return;
-      }
-      const provider = new firebase.auth.GoogleAuthProvider();
-      fbAuth.signInWithPopup(provider).then(result => {
-        currentUser = result.user;
-        const email = currentUser.email || "";
-        if (email.toLowerCase() === "rifaddahned@gmail.com") {
-          isAdminRole = true;
-          document.getElementById("profileRoleBadge").textContent = "OWNER";
-          document.getElementById("profileRoleBadge").style.color = "var(--orange)";
-          document.getElementById("profileRoleBadge").style.borderColor = "var(--orange)";
-          showToast("স্বাগতম Admin! ফুল কন্ট্রোল প্যানেল আনলক হয়েছে।");
-        } else {
-          showToast("লগ ইন সফল হয়েছে: " + (currentUser.displayName || email));
-        }
-        document.getElementById("profileGamerTag").textContent = currentUser.displayName || "PLAYER";
-        closeAuthModal();
-      }).catch(err => {
-        console.warn("[Auth] Popup fallback to simulated login", err);
-        setDemoRole("ADMIN");
+        </div>`).join("");
+      c.querySelectorAll("button[data-act]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const docId = btn.dataset.doc;
+          const act = btn.dataset.act;
+          try {
+            if (act === "room") {
+              await updateDoc(doc(db, "tournaments", docId), {
+                roomId: $(`rId_${docId}`).value.trim(),
+                roomPassword: $(`rPass_${docId}`).value.trim(),
+                updatedAt: serverTimestamp()
+              });
+              showToast("রুম আইডি ও পাসওয়ার্ড আপডেট হয়েছে!");
+            } else if (act === "live") {
+              await updateDoc(doc(db, "tournaments", docId), { status: "PLAYING", updatedAt: serverTimestamp() });
+              showToast("ম্যাচ লাইভ করা হয়েছে!");
+            } else if (act === "done") {
+              await updateDoc(doc(db, "tournaments", docId), { status: "COMPLETED", updatedAt: serverTimestamp() });
+              showToast("ম্যাচ সমাপ্ত ঘোষণা করা হয়েছে!");
+            } else if (act === "del") {
+              await deleteDoc(doc(db, "tournaments", docId));
+              showToast("ম্যাচ মুছে ফেলা হয়েছে!");
+            }
+          } catch (e) { showToast("অপারেশন ব্যর্থ: " + e.message); }
+        });
       });
     }
 
-    function setDemoRole(role) {
-      if (role === "ADMIN") {
-        isAdminRole = true;
-        document.getElementById("profileRoleBadge").textContent = "OWNER";
-        document.getElementById("profileRoleBadge").style.color = "var(--orange)";
-        document.getElementById("profileRoleBadge").style.borderColor = "var(--orange)";
-        showToast("অ্যাডমিন মোড সক্রিয় হয়েছে! ফুল কন্ট্রোল প্যানেল খোলা যাচ্ছে।");
-      } else {
-        isAdminRole = false;
-        document.getElementById("profileRoleBadge").textContent = "VERIFIED";
-        document.getElementById("profileRoleBadge").style.color = "var(--green)";
-        document.getElementById("profileRoleBadge").style.borderColor = "var(--green)";
-        showToast("প্লেয়ার মোড সক্রিয় রয়েছে।");
+    async function adminProcessReq(req, newStatus) {
+      if (!req) return;
+      try {
+        const now = serverTimestamp();
+        const batch = writeBatch(db);
+        batch.update(doc(db, "walletRequests", req.docId), { status: newStatus, updatedAt: now });
+        if (newStatus === "COMPLETED" && req.txType === "DEPOSIT") {
+          batch.update(doc(db, "users", req.userId), { balance: increment(Number(req.amount || 0)), updatedAt: now });
+        } else if (newStatus === "REJECTED" && req.txType === "WITHDRAWAL") {
+          batch.update(doc(db, "users", req.userId), { winningBalance: increment(Number(req.amount || 0)), updatedAt: now });
+        }
+        await batch.commit();
+        showToast(newStatus === "COMPLETED" ? "রিকোয়েস্ট অ্যাপ্রুভ সম্পন্ন!" : "রিকোয়েস্ট রিজেক্ট সম্পন্ন!");
+      } catch (e) { showToast("আপডেট ব্যর্থ: " + e.message); }
+    }
+
+    // Auth Lifecycle
+    function clearUserStreams() {
+      userUnsubs.forEach(u => u && u());
+      userUnsubs = [];
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      clearUserStreams();
+      stopAdminStreams();
+      currentUser = user;
+      userProfile = null;
+      isAdmin = false;
+
+      if (!user) {
+        $("headerAdminBtn").style.display = "none";
+        $("profileAdminRow").style.display = "none";
+        $("headerAuthBtn").textContent = "লগ ইন";
+        $("authStatusLine").textContent = "আপনি এখনো লগ ইন করেননি";
+        $("googleSignInBtn").style.display = "flex";
+        $("googleSignOutBtn").style.display = "none";
+        $("profileGamerTag").textContent = "Guest Player";
+        $("profileRoleBadge").textContent = "GUEST";
+        $("profileUidVal").textContent = "লগ ইন করুন";
+        $("profileAuthLabel").textContent = "🔑 গুগল দিয়ে লগ ইন করুন";
+        $("txHistoryContainer").innerHTML = `<div class="empty-state" style="padding:8px;">লেনদেন দেখতে গুগল দিয়ে লগ ইন করুন।</div>`;
+        updateBalances();
+        return;
       }
-      closeAuthModal();
-    }
 
-    // ==========================================
-    // 10. APK DOWNLOAD & PWA INSTALL HANDLERS
-    // ==========================================
-    function downloadApk() {
-      showToast("APK ডাউনলোড শুরু হচ্ছে...");
-      const link = document.createElement("a");
-      link.href = "./battle-arena.apk";
-      link.download = "battle-arena.apk";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
+      $("headerAuthBtn").textContent = "অ্যাকাউন্ট";
+      $("authStatusLine").textContent = `লগ ইন: ${user.email || user.displayName}`;
+      $("googleSignInBtn").style.display = "none";
+      $("googleSignOutBtn").style.display = "flex";
+      $("profileAuthLabel").textContent = `🚪 লগ আউট (${user.email || ""})`;
 
-    let deferredPrompt = null;
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
+      // Check real owner/moderator privileges (strictly mirrors firestore.rules)
+      const isPrimary = Boolean(user.emailVerified && user.email && user.email.toLowerCase() === PRIMARY_ADMIN_EMAIL);
+      let isMod = false;
+      if (!isPrimary) {
+        try {
+          const modSnap = await getDoc(doc(db, "moderators", user.uid));
+          isMod = modSnap.exists() && modSnap.data().active === true;
+        } catch (_) {}
+      }
+      isAdmin = isPrimary || isMod;
+      $("headerAdminBtn").style.display = isAdmin ? "inline-flex" : "none";
+      $("profileAdminRow").style.display = isAdmin ? "flex" : "none";
+      $("profileRoleBadge").textContent = isPrimary ? "OWNER" : isMod ? "MOD" : "VERIFIED";
+      if (isAdmin) { startAdminStreams(); renderAdminMatches(); }
+
+      // Ensure user profile doc exists
+      const uRef = doc(db, "users", user.uid);
+      const uSnap = await getDoc(uRef);
+      if (!uSnap.exists()) {
+        const tag = (user.displayName || "PLAYER").replace(/[^a-zA-Z0-9_ ]/g, "").trim().slice(0, 20) || "PLAYER";
+        const pUid = "#" + Math.floor(10000 + Math.random() * 89999);
+        const now = serverTimestamp();
+        await setDoc(uRef, {
+          userId: user.uid,
+          email: user.email || "",
+          displayName: (user.displayName || "Player").slice(0, 50),
+          gamerTag: tag,
+          playerUid: pUid,
+          referralCode: "BA" + pUid.slice(1),
+          balance: 0, winningBalance: 0, matchesPlayed: 0, matchesWon: 0, totalEarnings: 0,
+          createdAt: now, updatedAt: now
+        });
+      }
+
+      userUnsubs.push(onSnapshot(uRef, snap => {
+        if (!snap.exists()) return;
+        userProfile = snap.data();
+        $("profileGamerTag").textContent = userProfile.gamerTag || "PLAYER";
+        $("profileUidVal").textContent = userProfile.playerUid || user.uid.slice(0, 8);
+        $("profileAvatar").textContent = (userProfile.gamerTag || "BA").slice(0, 2).toUpperCase();
+        updateBalances();
+      }));
+
+      userUnsubs.push(onSnapshot(query(collection(db, "walletRequests"), where("userId", "==", user.uid)), snap => {
+        const rows = [];
+        snap.forEach(s => rows.push(s.data()));
+        const c = $("txHistoryContainer");
+        if (rows.length === 0) { c.innerHTML = `<div class="empty-state" style="padding:8px;">কোনো লেনদেন নেই।</div>`; return; }
+        c.innerHTML = rows.slice(0, 20).map(t => `
+          <div style="display:flex;justify-content:space-between;padding:8px;background:rgba(3,8,22,0.35);border-radius:8px;font-size:0.77rem;margin-bottom:6px;">
+            <div><strong>${esc(t.txType)}</strong> · ${esc(t.provider)}<div style="font-size:0.68rem;color:var(--text-muted);">${esc(t.reference)}</div></div>
+            <div style="text-align:right;"><strong style="font-family:'JetBrains Mono',monospace;">৳${esc(t.amount)}</strong><div style="font-size:0.64rem;color:${t.status === "COMPLETED" ? "var(--green)" : t.status === "REJECTED" ? "var(--red)" : "var(--gold)"};">${esc(t.status)}</div></div>
+          </div>`).join("");
+      }));
     });
 
-    function triggerPwaInstall() {
-      if (!deferredPrompt) {
-        alert("আপনার ব্রাউজারের থ্রি-ডট (⋮) মেনু থেকে 'Add to Home screen' বা 'Install app' চাপুন। কোনো ফাইল স্ক্যান বা ওয়ার্নিং ছাড়া সরাসরি ইনস্টল হয়ে যাবে।");
-        return;
+    // Event Listeners
+    $("brandLink").addEventListener("click", (e) => { e.preventDefault(); switchTab(0); });
+    $("headerWalletChip").addEventListener("click", () => switchTab(2));
+    $("seeAllMatchesBtn").addEventListener("click", () => switchTab(1));
+    $("quickAddBtn").addEventListener("click", () => switchTab(2, "deposit"));
+    $("quickWithdrawBtn").addEventListener("click", () => switchTab(2, "withdraw"));
+    $("btnSubDeposit").addEventListener("click", () => setWalletSubTab("deposit"));
+    $("btnSubWithdraw").addEventListener("click", () => setWalletSubTab("withdraw"));
+    $("notifBtn").addEventListener("click", () => openModal("notifModalBackdrop"));
+    $("headerAuthBtn").addEventListener("click", () => openModal("authModalBackdrop"));
+    $("profileAuthRow").addEventListener("click", () => openModal("authModalBackdrop"));
+    $("headerAdminBtn").addEventListener("click", () => { if (isAdmin) { renderAdminMatches(); openModal("adminModalBackdrop"); } });
+    $("profileAdminRow").addEventListener("click", () => { if (isAdmin) { renderAdminMatches(); openModal("adminModalBackdrop"); } });
+    $("profileRulesRow").addEventListener("click", () => openModal("rulesModalBackdrop"));
+    $("profileFaqRow").addEventListener("click", () => openModal("faqModalBackdrop"));
+    $("profileTelegramRow").addEventListener("click", () => {
+      const raw = String(paymentConfig.telegramSupportUrl || "https://t.me/battlearena_support").trim();
+      const target = /^https?:\/\//i.test(raw)
+        ? raw
+        : raw.startsWith("@")
+          ? `https://t.me/${raw.slice(1)}`
+          : `https://${raw}`;
+      window.open(target, "_blank", "noopener,noreferrer");
+    });
+    $("btnJoinMatchModal").addEventListener("click", handleJoinMatch);
+    $("submitDepositBtn").addEventListener("click", handleDepositSubmit);
+    $("submitWithdrawBtn").addEventListener("click", handleWithdrawSubmit);
+    $("topApkLink").addEventListener("click", () => showToast("APK ডাউনলোড শুরু হচ্ছে…"));
+    $("heroApkLink").addEventListener("click", () => showToast("APK ডাউনলোড শুরু হচ্ছে…"));
+    $("profileApkLink").addEventListener("click", () => showToast("APK ডাউনলোড শুরু হচ্ছে…"));
+
+    $("googleSignInBtn").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        closeModal("authModalBackdrop");
+        showToast("গুগল লগ ইন সফল হয়েছে!");
+      } catch (e) {
+        console.error(e);
+        showToast("লগ ইন করা যায়নি (ডোমেইন Firebase Authorized Domains-এ যোগ করুন)।");
       }
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then(choice => {
-        if (choice.outcome === "accepted") {
-          showToast("Battle Arena সফলভাবে ইনস্টল হয়েছে!");
-        }
-        deferredPrompt = null;
-      });
-    }
-
-    // ==========================================
-    // 11. MODAL HELPERS & UTILS
-    // ==========================================
-    function copyNumber(num) {
-      navigator.clipboard.writeText(num).then(() => {
-        showToast(num + " কপি হয়েছে!");
-      }).catch(() => {
-        showToast("নাম্বার কপি হয়েছে!");
-      });
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("appToast");
-      if (!t) return;
-      t.textContent = msg;
-      t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 2800);
-    }
+    });
+    $("googleSignOutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      closeModal("authModalBackdrop");
+      showToast("সফলভাবে লগ আউট হয়েছে।");
+    });
 
     function toggleTheme() {
       isDark = !isDark;
       document.body.classList.toggle("light-theme", !isDark);
-      document.getElementById("themeIcon").textContent = isDark ? "🌙" : "☀️";
-      document.getElementById("profileThemeState").textContent = isDark ? "ডার্ক মোড" : "লাইট মোড";
+      $("themeToggleBtn").textContent = isDark ? "🌙" : "☀️";
+      $("profileThemeState").textContent = isDark ? "ডার্ক মোড" : "লাইট মোড";
     }
+    $("themeToggleBtn").addEventListener("click", toggleTheme);
+    $("profileThemeRow").addEventListener("click", toggleTheme);
 
-    function openRulesModal() { document.getElementById("rulesModalBackdrop").classList.add("open"); }
-    function closeRulesModal(e) { if (!e || e.target.id === "rulesModalBackdrop" || e.target.classList.contains("modal-close")) document.getElementById("rulesModalBackdrop").classList.remove("open"); }
-    function openFaqModal() { document.getElementById("faqModalBackdrop").classList.add("open"); }
-    function closeFaqModal(e) { if (!e || e.target.id === "faqModalBackdrop" || e.target.classList.contains("modal-close")) document.getElementById("faqModalBackdrop").classList.remove("open"); }
-    function openNotifModal() { document.getElementById("notifModalBackdrop").classList.add("open"); }
-    function closeNotifModal(e) { if (!e || e.target.id === "notifModalBackdrop" || e.target.classList.contains("modal-close")) document.getElementById("notifModalBackdrop").classList.remove("open"); }
+    document.querySelectorAll(".nav-tab-item").forEach(btn => btn.addEventListener("click", () => switchTab(Number(btn.dataset.tab))));
+    document.querySelectorAll("#homeFilterBar .filter-chip").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll("#homeFilterBar .filter-chip").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      homeFilter = btn.dataset.cat;
+      renderMatches("homeMatchesContainer", homeFilter);
+    }));
+    document.querySelectorAll("#catalogFilterBar .filter-chip").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll("#catalogFilterBar .filter-chip").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      catalogFilter = btn.dataset.cat;
+      renderMatches("catalogMatchesContainer", catalogFilter);
+    }));
+    document.querySelectorAll(".copy-pay-btn").forEach(btn => btn.addEventListener("click", () => {
+      const val = $(btn.dataset.target).textContent.trim();
+      if (!val || val.includes("লোড") || val.includes("সেট")) { showToast("নম্বর এখনো লোড হয়নি।"); return; }
+      navigator.clipboard.writeText(val).then(() => showToast(`${val} কপি হয়েছে!`)).catch(() => showToast("কপি করতে ব্যর্থ।"));
+    }));
+    document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); }));
+    document.querySelectorAll(".modal-close").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
+    document.querySelectorAll("#adminTabBar .admin-tab-btn").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll("#adminTabBar .admin-tab-btn").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      const map = { matches: "adminTabMatches", requests: "adminTabRequests", payments: "adminTabPayments", broadcast: "adminTabBroadcast" };
+      Object.entries(map).forEach(([k, id]) => $(id).style.display = k === btn.dataset.admtab ? "block" : "none");
+    }));
 
-    // Service Worker registration
+    // Admin actions
+    $("admCreateMatchBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      const title = $("admNewTitle").value.trim();
+      if (!title) { showToast("টাইটেল লিখুন।"); return; }
+      const code = $("admNewMatchCode").value.trim().toUpperCase() || `FF-${Math.floor(8000 + Math.random() * 1999)}`;
+      const cat = $("admNewCat").value;
+      const now = serverTimestamp();
+      try {
+        await addDoc(collection(db, "tournaments"), {
+          matchCode: code,
+          modeId: cat === "EFOOTBALL" ? "MODE_EF_1V1" : "MODE_BR_SOLO",
+          title: title.slice(0, 120),
+          scheduleLabel: ($("admNewTime").value.trim() || "আজ রাত ৯:০০ টা").slice(0, 60),
+          mapName: ($("admNewMap").value.trim() || "Bermuda").slice(0, 40),
+          matchType: $("admNewType").value,
+          platform: cat,
+          totalPrize: Number($("admNewPrize").value || 0),
+          perKill: Number($("admNewKill").value || 0),
+          entryFee: Number($("admNewFee").value || 0),
+          joinedCount: 0,
+          maxSlots: Math.max(2, Number($("admNewSlots").value || 48)),
+          roomId: "", roomPassword: "",
+          status: "OPEN", visibility: "PUBLIC",
+          createdAt: now, updatedAt: now
+        });
+        $("admNewTitle").value = "";
+        showToast("টুর্নামেন্ট পাবলিশ হয়েছে (অ্যাপ ও ওয়েবে লাইভ)!");
+      } catch (e) { showToast("তৈরি ব্যর্থ: " + e.message); }
+    });
+
+    $("admSaveConfigBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      try {
+        await setDoc(doc(db, "config", "payments"), {
+          bkashNumber: $("admBkashInput").value.trim(),
+          bkashEnabled: true,
+          nagadNumber: $("admNagadInput").value.trim(),
+          nagadEnabled: true,
+          rocketNumber: $("admRocketInput").value.trim(),
+          rocketEnabled: true,
+          announcement: $("admNoticeInput").value.trim(),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("পেমেন্ট নম্বর ও ঘোষণা সেভ হয়েছে!");
+      } catch (e) { showToast("সেভ ব্যর্থ: " + e.message); }
+    });
+
+    $("admSendBroadcastBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      const t = $("admBroadcastTitle").value.trim();
+      const m = $("admBroadcastMsg").value.trim();
+      if (!t || !m) { showToast("শিরোনাম ও মেসেজ দিন।"); return; }
+      try {
+        await addDoc(collection(db, "notifications"), {
+          title: t.slice(0, 100), message: m.slice(0, 400),
+          type: "ANNOUNCEMENT", visibility: "PUBLIC", createdAt: serverTimestamp()
+        });
+        $("admBroadcastTitle").value = "";
+        $("admBroadcastMsg").value = "";
+        showToast("ব্রডকাস্ট পাঠানো হয়েছে!");
+      } catch (e) { showToast("পাঠানো যায়নি: " + e.message); }
+    });
+
+    // PWA install
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
+    async function triggerPwa() {
+      if (!deferredPrompt) {
+        showToast("ব্রাউজারের (⋮) মেনু থেকে 'Install app' বা 'Add to Home screen' চাপুন।");
+        return;
+      }
+      deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      if (choice.outcome === "accepted") showToast("Battle Arena ইনস্টল সম্পন্ন!");
+      deferredPrompt = null;
+    }
+    $("topPwaInstallBtn").addEventListener("click", triggerPwa);
+    $("heroPwaBtn").addEventListener("click", triggerPwa);
+    $("profilePwaRow").addEventListener("click", triggerPwa);
+
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(e => console.warn("[SW] reg failed", e));
-      });
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
 
-    // Initialize UI on load
-    document.getElementById("yearVal").textContent = new Date().getFullYear();
-    updateBalanceDisplays();
-    filterHomeMatches("ALL");
-    filterCatalogMatches("ALL");
-    renderRecentWinners();
-    renderLeaderboard();
-    renderTxHistory();
-    setupFirestoreListeners();
+    $("yearVal").textContent = String(new Date().getFullYear());
+    startPublicStreams();
   </script>
 </body>
 </html>

@@ -222,6 +222,7 @@ jobs:
           cp app/website/sw.js _site/sw.js
           cp app/website/_headers _site/_headers
           cp -r app/website/icons _site/icons
+          touch _site/.nojekyll
           ls -lh _site/
       - name: Setup Pages
         uses: actions/configure-pages@v5

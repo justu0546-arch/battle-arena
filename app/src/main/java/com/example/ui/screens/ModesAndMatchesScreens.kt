@@ -342,6 +342,25 @@ fun MatchListScreen(
     profile: UserProfile?,
     isBusy: Boolean,
     isAdmin: Boolean,
+    modePresets: Map<String, com.example.data.model.ModePrizePreset> = emptyMap(),
+    onCreateTournamentInMode: ((
+        modeId: String,
+        title: String,
+        scheduleLabel: String,
+        mapName: String,
+        matchType: String,
+        totalPrize: Long,
+        perKill: Long,
+        entryFee: Long,
+        maxSlots: Long,
+        roomId: String,
+        roomPassword: String,
+        startAtMillis: Long,
+        rankCount: Int,
+        rankPrizes: List<Long>,
+        saveAsPreset: Boolean,
+        onDone: () -> Unit,
+    ) -> Unit)? = null,
     onBack: () -> Unit,
     onWalletClick: () -> Unit,
     onOpenAdmin: () -> Unit,
@@ -352,6 +371,7 @@ fun MatchListScreen(
     val arenaColors = LocalArenaColors.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = চলমান, 1 = ফলাফল
     var filterChip by remember { mutableStateOf("All Types") }
+    var showCreateInModeDialog by remember { mutableStateOf(false) }
     var roomDialogMatch by remember { mutableStateOf<Tournament?>(null) }
     var prizeDialogMatch by remember { mutableStateOf<Tournament?>(null) }
     var joinDialogMatch by remember { mutableStateOf<Tournament?>(null) }
@@ -464,6 +484,25 @@ fun MatchListScreen(
             }
         }
 
+        if (isAdmin && onCreateTournamentInMode != null) {
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { showCreateInModeDialog = true },
+                enabled = !isBusy,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange, contentColor = Color.White),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(48.dp)
+                    .testTag("mode_add_match_${mode.id}"),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("${mode.title}-এ নতুন ম্যাচ যোগ করুন", fontWeight = FontWeight.ExtraBold)
+            }
+        }
+
         Spacer(Modifier.height(12.dp))
 
         if (modeMatches.isEmpty()) {
@@ -476,8 +515,12 @@ fun MatchListScreen(
                     } else {
                         "${mode.title} ম্যাচ সম্পন্ন হলে বিজয়ীদের ফলাফল এখানে দেখা যাবে।"
                     },
-                    actionLabel = if (isAdmin) "অ্যাডমিন থেকে ম্যাচ তৈরি করুন" else null,
-                    onAction = if (isAdmin) onOpenAdmin else null,
+                    actionLabel = if (isAdmin) "${mode.title}-এ ম্যাচ যোগ করুন" else null,
+                    onAction = if (isAdmin) {
+                        {
+                            if (onCreateTournamentInMode != null) showCreateInModeDialog = true else onOpenAdmin()
+                        }
+                    } else null,
                 )
             }
         } else {
@@ -513,6 +556,23 @@ fun MatchListScreen(
                 }
             }
         }
+    }
+
+    if (showCreateInModeDialog && onCreateTournamentInMode != null) {
+        CreateTournamentDialog(
+            initialModeId = mode.id,
+            modePresets = modePresets,
+            isBusy = isBusy,
+            onDismiss = { showCreateInModeDialog = false },
+            onSubmit = { modeId, title, sched, map, type, prize, perKill, entry, slots, rId, rPass, startAtMillis, rankCount, rankPrizes, saveAsPreset ->
+                onCreateTournamentInMode(
+                    modeId, title, sched, map, type, prize, perKill, entry, slots, rId, rPass, startAtMillis,
+                    rankCount, rankPrizes, saveAsPreset,
+                ) {
+                    showCreateInModeDialog = false
+                }
+            },
+        )
     }
 
     roomDialogMatch?.let { match ->

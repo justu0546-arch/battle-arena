@@ -1,12 +1,6 @@
 name: Deploy Battle Arena Website
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "app/website/**"
-      - "index.html"
   workflow_dispatch:
 
 permissions:
@@ -15,7 +9,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "pages-apk"
   cancel-in-progress: false
 
 jobs:
@@ -37,6 +31,7 @@ jobs:
           cp app/website/sw.js _site/sw.js
           cp app/website/_headers _site/_headers
           cp -r app/website/icons _site/icons
+          touch _site/.nojekyll
           gh release download latest -p battle-arena.apk -D _site || echo "::warning::Release APK not found yet; run Build & Publish APK first."
           ls -lh _site/
       - name: Setup Pages

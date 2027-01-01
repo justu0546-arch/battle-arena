@@ -170,6 +170,10 @@ fun AdminPanelScreen(
     modePresets: Map<String, ModePrizePreset> = emptyMap(),
     adminMatchParticipants: List<MatchParticipant> = emptyList(),
     matchProofs: List<com.example.data.model.MatchProof> = emptyList(),
+    matchDeals: List<com.example.data.model.MatchDeal> = emptyList(),
+    dealCredentialsMap: Map<String, com.example.data.model.MatchDealRoomCredentials> = emptyMap(),
+    videoReports: List<com.example.data.model.PlayerReport> = emptyList(),
+    proofMatchParticipantsMap: Map<String, List<MatchParticipant>> = emptyMap(),
     isPrimaryAdmin: Boolean = true,
     moderators: List<ModeratorAccess> = emptyList(),
     isBusy: Boolean,
@@ -177,9 +181,18 @@ fun AdminPanelScreen(
     onBack: () -> Unit,
     onCopyToast: (String) -> Unit,
     onSelectMatchForAdmin: (String?) -> Unit = {},
+    onLoadParticipantsForProofMatch: (String) -> Unit = {},
     onApproveRequest: (WalletRequest, Long?, () -> Unit) -> Unit,
     onRejectRequest: (WalletRequest, String) -> Unit,
     onReviewMatchProof: (String, String, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onApproveProofAndReward: (com.example.data.model.MatchProof, Long, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onApproveAndFixDeal: (com.example.data.model.MatchDeal, Long, String, String, String, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    onSettleDealWinner: (com.example.data.model.MatchDeal, String, String, Long?, () -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onRefundDeal: (com.example.data.model.MatchDeal, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onDownloadReportVideo: suspend (android.content.Context, com.example.data.model.PlayerReport) -> Result<java.io.File> = { _, _ -> Result.failure(IllegalStateException("Unavailable")) },
+    onUpdateReportStatus: (String, com.example.data.model.PlayerReportStatus, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onDeleteReport: (String, () -> Unit) -> Unit = { _, _ -> },
+    onPurgeExpiredReports: (Boolean, (Int) -> Unit) -> Unit = { _, _ -> },
     onDeleteMatchProof: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
     onPurgeExpiredProofs: (Boolean, (Int) -> Unit) -> Unit = { _, _ -> },
     onClearAllProofs: (() -> Unit) -> Unit = {},
@@ -253,6 +266,12 @@ fun AdminPanelScreen(
     val pendingProofCount = remember(matchProofs) {
         matchProofs.count { it.status.uppercase() == "PENDING" }
     }
+    val pendingDealCount = remember(matchDeals) {
+        matchDeals.count { it.parsedStatus == com.example.data.model.MatchDealStatus.ADMIN_REVIEW }
+    }
+    val openReportsCount = remember(videoReports) {
+        videoReports.count { it.parsedStatus == com.example.data.model.PlayerReportStatus.OPEN }
+    }
 
     val tabs = listOf(
         "ডিপোজিট/উইথড্র${if (pendingCount > 0) " ($pendingCount)" else ""}",
@@ -261,6 +280,8 @@ fun AdminPanelScreen(
         "সব ইউজার (${allUsers.size})",
         "পেমেন্ট",
         "সাপোর্ট",
+        "ম্যাচ ডিল${if (pendingDealCount > 0) " ($pendingDealCount)" else ""}",
+        "রিপোর্ট${if (openReportsCount > 0) " ($openReportsCount)" else ""}",
     )
 
     Column(
@@ -390,9 +411,14 @@ fun AdminPanelScreen(
             )
             2 -> AdminMatchProofsTab(
                 matchProofs = matchProofs,
+                tournaments = tournaments,
+                proofMatchParticipantsMap = proofMatchParticipantsMap,
                 isBusy = isBusy,
                 onCopyToast = onCopyToast,
+                onLoadParticipantsForMatch = onLoadParticipantsForProofMatch,
+                onSettleMatchResults = onSettleMatchResults,
                 onReviewProof = onReviewMatchProof,
+                onApproveProofAndReward = onApproveProofAndReward,
                 onDeleteProof = onDeleteMatchProof,
                 onPurgeExpiredProofs = onPurgeExpiredProofs,
                 onClearAllProofs = onClearAllProofs,
@@ -421,6 +447,22 @@ fun AdminPanelScreen(
                 allSupport = allSupport,
                 isBusy = isBusy,
                 onReply = onReplySupport,
+            )
+            6 -> AdminMatchDealsTab(
+                matchDeals = matchDeals,
+                dealCredentialsMap = dealCredentialsMap,
+                isBusy = isBusy,
+                onApproveAndFixDeal = onApproveAndFixDeal,
+                onSettleDealWinner = onSettleDealWinner,
+                onRefundDeal = onRefundDeal,
+            )
+            7 -> AdminVideoReportsTab(
+                reports = videoReports,
+                isBusy = isBusy,
+                onDownloadVideo = onDownloadReportVideo,
+                onUpdateStatus = onUpdateReportStatus,
+                onDeleteReport = onDeleteReport,
+                onPurgeExpired = onPurgeExpiredReports,
             )
         }
     }
@@ -1090,11 +1132,19 @@ private fun AdminMatchesTab(
 ) {
     val arenaColors = LocalArenaColors.current
     var showCreate by remember { mutableStateOf(false) }
+    var showModePicker by remember { mutableStateOf(false) }
+    var preselectedCreateModeId by remember { mutableStateOf("br_solo") }
+    var selectedModeFilter by remember { mutableStateOf("ALL") }
     var showModePresets by remember { mutableStateOf(false) }
     var editMatch by remember { mutableStateOf<Tournament?>(null) }
     var playersMatch by remember { mutableStateOf<Tournament?>(null) }
     var settleMatch by remember { mutableStateOf<Tournament?>(null) }
     var deleteMatchTarget by remember { mutableStateOf<Tournament?>(null) }
+
+    val filteredTournaments = remember(tournaments, selectedModeFilter) {
+        if (selectedModeFilter == "ALL") tournaments
+        else tournaments.filter { it.modeId == selectedModeFilter }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -1102,7 +1152,7 @@ private fun AdminMatchesTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { showCreate = true },
+                onClick = { showModePicker = true },
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                 contentPadding = PaddingValues(horizontal = 10.dp),
@@ -1124,25 +1174,71 @@ private fun AdminMatchesTab(
                 Text("Mode Presets", color = ArenaCyan, maxLines = 1, style = MaterialTheme.typography.labelLarge)
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
-        if (tournaments.isEmpty()) {
+        // Horizontal Mode Filter Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val allActive = selectedModeFilter == "ALL"
+            Surface(
+                onClick = { selectedModeFilter = "ALL" },
+                shape = RoundedCornerShape(12.dp),
+                color = if (allActive) ArenaCyan else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (allActive) ArenaCyan else arenaColors.cardBorder),
+                modifier = Modifier.height(48.dp).testTag("admin_mode_filter_all"),
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "সব (${tournaments.size})",
+                        color = if (allActive) Color(0xFF041224) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+            ArenaCatalog.gameModes.forEach { m ->
+                val count = tournaments.count { it.modeId == m.id }
+                val active = selectedModeFilter == m.id
+                Surface(
+                    onClick = { selectedModeFilter = m.id },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (active) ArenaCyan else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (active) ArenaCyan else arenaColors.cardBorder),
+                    modifier = Modifier.height(48.dp).testTag("admin_mode_filter_${m.id}"),
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "${m.title} ($count)",
+                            color = if (active) Color(0xFF041224) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+
+        if (filteredTournaments.isEmpty()) {
             Box(modifier = Modifier.padding(16.dp)) {
                 EmptyStateCard(
                     icon = Icons.Rounded.SportsEsports,
-                    title = "No Tournaments Published Yet",
-                    subtitle = "Tap Create Match or Mode Presets above to configure default prizes per mode and launch rooms.",
+                    title = if (selectedModeFilter == "ALL") "No Tournaments Published Yet" else "${ArenaCatalog.modeById(selectedModeFilter).title}-এ কোনো ম্যাচ নেই",
+                    subtitle = "উপরের Create Match বাটনে ক্লিক করে মোড বেছে নতুন ম্যাচ তৈরি করুন।",
                 )
             }
         } else {
             val adminClockMillis = rememberArenaClockMillis(
-                tournaments.any { it.parsedStatus == TournamentStatus.OPEN && it.startAtMillis > 0L },
+                filteredTournaments.any { it.parsedStatus == TournamentStatus.OPEN && it.startAtMillis > 0L },
             )
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(tournaments, key = { it.id }) { t ->
+                items(filteredTournaments, key = { it.id }) { t ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -1268,8 +1364,22 @@ private fun AdminMatchesTab(
         )
     }
 
+    if (showModePicker) {
+        AdminModePickerDialog(
+            tournaments = tournaments,
+            modePresets = modePresets,
+            onPickMode = { pickedId ->
+                preselectedCreateModeId = pickedId
+                showModePicker = false
+                showCreate = true
+            },
+            onDismiss = { showModePicker = false },
+        )
+    }
+
     if (showCreate) {
         CreateTournamentDialog(
+            initialModeId = preselectedCreateModeId,
             modePresets = modePresets,
             isBusy = isBusy,
             onDismiss = { showCreate = false },
@@ -1851,22 +1961,125 @@ private fun ModePresetsDialog(
 }
 
 @Composable
-private fun CreateTournamentDialog(
+private fun AdminModePickerDialog(
+    tournaments: List<Tournament>,
+    modePresets: Map<String, ModePrizePreset>,
+    onPickMode: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val arenaColors = LocalArenaColors.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.2.dp, ArenaCyan.copy(alpha = 0.65f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 640.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("কোন মোডে ম্যাচ তৈরি করবেন?", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold))
+                        Text("মোড সিলেক্ট করলে প্রিসেটসহ ফর্ম খুলে যাবে", style = MaterialTheme.typography.labelSmall, color = ArenaCyan)
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+                HorizontalDivider(color = arenaColors.cardBorder)
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    listOf(
+                        "FREE FIRE MODES" to ArenaCatalog.freeFireModes,
+                        "EFOOTBALL MODES" to ArenaCatalog.eFootballModes,
+                    ).forEach { (sectionTitle, modes) ->
+                        Text(
+                            text = sectionTitle,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = ArenaGold,
+                        )
+                        modes.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                pair.forEach { mode ->
+                                    val liveCount = tournaments.count { it.modeId == mode.id }
+                                    val preset = ArenaCatalog.resolvedPresetFor(mode.id, modePresets)
+                                    Surface(
+                                        onClick = { onPickMode(mode.id) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (arenaColors.isDark) Color(0xFF0A1B36) else Color(0xFFF8FAFC),
+                                        border = BorderStroke(1.dp, arenaColors.cardBorder),
+                                        modifier = Modifier.weight(1f).testTag("admin_pick_mode_${mode.id}"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(
+                                                text = mode.title,
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "${mode.badgeText} · $liveCount ম্যাচ",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ArenaCyan,
+                                            )
+                                            Text(
+                                                text = "এন্ট্রি ৳${preset.entryFee} · প্রাইজ ৳${preset.totalRankPool}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CreateTournamentDialog(
+    initialModeId: String = "br_solo",
     modePresets: Map<String, ModePrizePreset>,
     isBusy: Boolean,
     onDismiss: () -> Unit,
     onSubmit: (String, String, String, String, String, Long, Long, Long, Long, String, String, Long, Int, List<Long>, Boolean) -> Unit,
 ) {
     val arenaColors = LocalArenaColors.current
-    var modeId by remember { mutableStateOf("br_solo") }
-    val initialPreset = remember { ArenaCatalog.resolvedPresetFor("br_solo", modePresets) }
+    var modeId by remember(initialModeId) { mutableStateOf(initialModeId) }
+    val initialPreset = remember(initialModeId, modePresets) { ArenaCatalog.resolvedPresetFor(initialModeId, modePresets) }
 
-    var title by remember { mutableStateOf("${ArenaCatalog.modeById("br_solo").title} Match") }
+    var title by remember(initialModeId) { mutableStateOf("${ArenaCatalog.modeById(initialModeId).title} Match") }
     var startAtMillis by remember { mutableLongStateOf(((System.currentTimeMillis() + 30 * 60_000L) / 60_000L) * 60_000L) }
-    var mapName by remember { mutableStateOf(initialPreset.mapName) }
-    var matchType by remember { mutableStateOf(initialPreset.matchType) }
-    var rankCount by remember { mutableIntStateOf(initialPreset.activeRankCount) }
-    val rankPrizeInputs = remember {
+    var mapName by remember(initialModeId) { mutableStateOf(initialPreset.mapName) }
+    var matchType by remember(initialModeId) { mutableStateOf(initialPreset.matchType) }
+    var rankCount by remember(initialModeId) { mutableIntStateOf(initialPreset.activeRankCount) }
+    val rankPrizeInputs = remember(initialModeId) {
         mutableStateMapOf(
             1 to initialPreset.rankPrizes.getOrElse(0) { 200L }.toString(),
             2 to initialPreset.rankPrizes.getOrElse(1) { 120L }.toString(),
@@ -4060,20 +4273,27 @@ private fun computeProofSampleSize(width: Int, height: Int, maxDimPx: Int): Int 
 @Composable
 private fun AdminMatchProofsTab(
     matchProofs: List<com.example.data.model.MatchProof>,
+    tournaments: List<Tournament> = emptyList(),
+    proofMatchParticipantsMap: Map<String, List<MatchParticipant>> = emptyMap(),
     isBusy: Boolean,
     onCopyToast: (String) -> Unit,
+    onLoadParticipantsForMatch: (String) -> Unit = {},
+    onSettleMatchResults: (Tournament, List<PlayerSettlementInput>, () -> Unit) -> Unit = { _, _, _ -> },
     onReviewProof: (String, String, String, () -> Unit) -> Unit,
+    onApproveProofAndReward: (com.example.data.model.MatchProof, Long, String, () -> Unit) -> Unit = { _, _, _, _ -> },
     onDeleteProof: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
     onPurgeExpiredProofs: (Boolean, (Int) -> Unit) -> Unit = { _, _ -> },
     onClearAllProofs: (() -> Unit) -> Unit = {},
 ) {
     val arenaColors = LocalArenaColors.current
     val isDark = arenaColors.isDark
-    val cardSurface = if (isDark) Color(0xFF132238) else Color.White
+    val cardSurface = if (isDark) Color(0xFF0E1D36) else Color.White
     val cardBorder = arenaColors.cardBorder
 
     var filterStatus by remember { mutableStateOf("ALL") }
     var selectedProofForPreview by remember { mutableStateOf<com.example.data.model.MatchProof?>(null) }
+    var proofForRewardDialog by remember { mutableStateOf<com.example.data.model.MatchProof?>(null) }
+    var selectedProofForPlayers by remember { mutableStateOf<com.example.data.model.MatchProof?>(null) }
     var processingProofId by remember { mutableStateOf<String?>(null) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
     var isPurging by remember { mutableStateOf(false) }
@@ -4285,88 +4505,42 @@ private fun AdminMatchProofsTab(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = cardSurface,
-                        border = BorderStroke(1.dp, cardBorder),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (proof.rewardPaid) Color(0xFF22C55E).copy(alpha = 0.65f)
+                            else if (isDark) ArenaCyan.copy(alpha = 0.4f)
+                            else cardBorder,
+                        ),
                         modifier = Modifier.fillMaxWidth().testTag("admin_proof_card_${proof.id}"),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = proof.matchTitle.ifBlank { "Match #${proof.matchId}" },
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "প্লেয়ার: ${proof.gamerTag} (স্লট #${proof.slotNumber})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ArenaCyan,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "$timeLabel · $ttlLabel",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    val statusColor = when (proof.status.uppercase()) {
-                                        "APPROVED" -> Color(0xFF22C55E)
-                                        "REJECTED" -> Color(0xFFEF4444)
-                                        else -> ArenaOrange
-                                    }
-                                    val statusLabel = when (proof.status.uppercase()) {
-                                        "APPROVED" -> "অনুমোদিত"
-                                        "REJECTED" -> "বাতিল"
-                                        else -> "পেন্ডিং"
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = statusColor.copy(alpha = 0.15f),
-                                        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.5f)),
-                                    ) {
-                                        Text(
-                                            text = statusLabel,
-                                            color = statusColor,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            if (proof.matchId.isBlank() || proof.id.isBlank()) {
-                                                onCopyToast("স্ক্রিনশট আইডি পাওয়া যায়নি।")
-                                                return@IconButton
-                                            }
-                                            processingProofId = proof.id
-                                            onDeleteProof(proof.matchId, proof.id) {
-                                                ProofBitmapCache.remove(thumbCacheKey)
-                                                processingProofId = null
-                                            }
-                                        },
-                                        enabled = !isBusy && processingProofId != proof.id,
-                                        modifier = Modifier.testTag("delete_proof_${proof.id}"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Delete,
-                                            contentDescription = "স্ক্রিনশট ডিলিট করুন",
-                                            tint = Color(0xFFEF4444),
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val proofStatusUpper = proof.status.uppercase()
+                            val proofStatusColor = when (proofStatusUpper) {
+                                "APPROVED" -> Color(0xFF22C55E)
+                                "REJECTED" -> Color(0xFFEF4444)
+                                else -> ArenaGold
                             }
+                            val proofStatusLabel = when (proofStatusUpper) {
+                                "APPROVED" -> "অনুমোদিত"
+                                "REJECTED" -> "বাতিল"
+                                else -> "পেন্ডিং"
+                            }
+                            FuturisticProofIdentityBanner(
+                                proof = proof,
+                                remainingText = "$timeLabel · $ttlLabel",
+                                statusColor = proofStatusColor,
+                                statusLabel = proofStatusLabel,
+                                onShowAllPlayers = {
+                                    if (proof.matchId.isNotBlank()) {
+                                        onLoadParticipantsForMatch(proof.matchId)
+                                        selectedProofForPlayers = proof
+                                    } else {
+                                        onCopyToast("ম্যাচ আইডি পাওয়া যায়নি।")
+                                    }
+                                },
+                            )
 
                             if (proof.note.isNotBlank()) {
                                 Surface(
@@ -4412,43 +4586,84 @@ private fun AdminMatchProofsTab(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Button(
-                                            onClick = {
-                                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@Button
-                                                processingProofId = proof.id
-                                                onReviewProof(proof.matchId, proof.id, "APPROVED") {
-                                                    processingProofId = null
-                                                }
-                                            },
-                                            enabled = !isBusy && processingProofId != proof.id && proof.status.uppercase() != "APPROVED",
+                                            onClick = { proofForRewardDialog = proof },
+                                            enabled = !isBusy && processingProofId != proof.id && !proof.rewardPaid,
                                             shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (proof.rewardPaid) Color(0xFF22C55E).copy(alpha = 0.3f) else ArenaGold,
+                                                contentColor = Color(0xFF0A1020),
+                                            ),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            modifier = Modifier.height(48.dp).testTag("approve_proof_${proof.id}"),
+                                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reward_proof_${proof.id}"),
                                         ) {
-                                            Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("অনুমোদন", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(5.dp))
+                                            Text(
+                                                text = if (proof.rewardPaid) "৳${proof.rewardAmount} পেইড ✓" else "অনুমোদন ও উইনিং দিন",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                maxLines = 1,
+                                            )
                                         }
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
-                                                processingProofId = proof.id
-                                                onReviewProof(proof.matchId, proof.id, "REJECTED") {
-                                                    processingProofId = null
-                                                }
-                                            },
-                                            enabled = !isBusy && processingProofId != proof.id && proof.status.uppercase() != "REJECTED",
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, Color(0xFFEF4444)),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            modifier = Modifier.height(48.dp).testTag("reject_proof_${proof.id}"),
-                                        ) {
-                                            Icon(Icons.Rounded.Close, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("বাতিল", color = Color(0xFFEF4444), style = MaterialTheme.typography.labelSmall)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
+                                                    processingProofId = proof.id
+                                                    onReviewProof(proof.matchId, proof.id, "APPROVED") {
+                                                        processingProofId = null
+                                                    }
+                                                },
+                                                enabled = !isBusy && processingProofId != proof.id && proof.status.uppercase() != "APPROVED",
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, Color(0xFF22C55E)),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                modifier = Modifier.weight(1f).height(48.dp).testTag("approve_proof_${proof.id}"),
+                                            ) {
+                                                Text("শুধু অনুমোদন", color = Color(0xFF22C55E), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
+                                                    processingProofId = proof.id
+                                                    onReviewProof(proof.matchId, proof.id, "REJECTED") {
+                                                        processingProofId = null
+                                                    }
+                                                },
+                                                enabled = !isBusy && processingProofId != proof.id && proof.status.uppercase() != "REJECTED",
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                modifier = Modifier.weight(1f).height(48.dp).testTag("reject_proof_${proof.id}"),
+                                            ) {
+                                                Text("বাতিল", color = Color(0xFFEF4444), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    if (proof.matchId.isBlank() || proof.id.isBlank()) {
+                                                        onCopyToast("স্ক্রিনশট আইডি পাওয়া যায়নি।")
+                                                        return@IconButton
+                                                    }
+                                                    processingProofId = proof.id
+                                                    onDeleteProof(proof.matchId, proof.id) {
+                                                        ProofBitmapCache.remove(thumbCacheKey)
+                                                        processingProofId = null
+                                                    }
+                                                },
+                                                enabled = !isBusy && processingProofId != proof.id,
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                                    .testTag("delete_proof_${proof.id}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Delete,
+                                                    contentDescription = "স্ক্রিনশট ডিলিট করুন",
+                                                    tint = Color(0xFFEF4444),
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -4619,62 +4834,107 @@ private fun AdminMatchProofsTab(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             onClick = {
-                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@Button
-                                onReviewProof(proof.matchId, proof.id, "APPROVED") {
-                                    selectedProofForPreview = null
-                                }
+                                selectedProofForPreview = null
+                                proofForRewardDialog = proof
                             },
-                            enabled = !isBusy && proof.status.uppercase() != "APPROVED",
+                            enabled = !isBusy && !proof.rewardPaid,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
-                            modifier = Modifier.weight(1f).height(48.dp).testTag("modal_approve_proof_button"),
+                            colors = ButtonDefaults.buttonColors(containerColor = ArenaGold, contentColor = Color(0xFF0A1020)),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("modal_reward_proof_button"),
                         ) {
-                            Text("অনুমোদন", color = Color.White)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
-                                onReviewProof(proof.matchId, proof.id, "REJECTED") {
-                                    selectedProofForPreview = null
-                                }
-                            },
-                            enabled = !isBusy && proof.status.uppercase() != "REJECTED",
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFFEF4444)),
-                            modifier = Modifier.weight(1f).height(48.dp).testTag("modal_reject_proof_button"),
-                        ) {
-                            Text("বাতিল", color = Color(0xFFEF4444))
-                        }
-                        IconButton(
-                            onClick = {
-                                if (proof.matchId.isBlank() || proof.id.isBlank()) return@IconButton
-                                onDeleteProof(proof.matchId, proof.id) {
-                                    ProofBitmapCache.remove(thumbCacheKey)
-                                    selectedProofForPreview = null
-                                }
-                            },
-                            enabled = !isBusy,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                                .testTag("modal_delete_proof_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Delete,
-                                contentDescription = "স্ক্রিনশট ডিলিট করুন",
-                                tint = Color(0xFFEF4444),
+                            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (proof.rewardPaid) "৳${proof.rewardAmount} পেইড সম্পন্ন ✓" else "${proof.gamerTag}-কে অনুমোদন ও উইনিং দিন",
+                                fontWeight = FontWeight.ExtraBold,
                             )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
+                                    onReviewProof(proof.matchId, proof.id, "APPROVED") {
+                                        selectedProofForPreview = null
+                                    }
+                                },
+                                enabled = !isBusy && proof.status.uppercase() != "APPROVED",
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFF22C55E)),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("modal_approve_proof_button"),
+                            ) {
+                                Text("শুধু অনুমোদন", color = Color(0xFF22C55E))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    if (proof.matchId.isBlank() || proof.id.isBlank()) return@OutlinedButton
+                                    onReviewProof(proof.matchId, proof.id, "REJECTED") {
+                                        selectedProofForPreview = null
+                                    }
+                                },
+                                enabled = !isBusy && proof.status.uppercase() != "REJECTED",
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("modal_reject_proof_button"),
+                            ) {
+                                Text("বাতিল", color = Color(0xFFEF4444))
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (proof.matchId.isBlank() || proof.id.isBlank()) return@IconButton
+                                    onDeleteProof(proof.matchId, proof.id) {
+                                        ProofBitmapCache.remove(thumbCacheKey)
+                                        selectedProofForPreview = null
+                                    }
+                                },
+                                enabled = !isBusy,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                                    .testTag("modal_delete_proof_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "স্ক্রিনশট ডিলিট করুন",
+                                    tint = Color(0xFFEF4444),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    proofForRewardDialog?.let { proof ->
+        ProofWinnerPayoutDialog(
+            proof = proof,
+            isBusy = isBusy,
+            onDismiss = { proofForRewardDialog = null },
+            onConfirm = { amount, note ->
+                onApproveProofAndReward(proof, amount, note) {
+                    proofForRewardDialog = null
+                }
+            },
+        )
+    }
+
+    selectedProofForPlayers?.let { proof ->
+        val matchedTournament = tournaments.firstOrNull { it.id == proof.matchId }
+        val participantsList = proofMatchParticipantsMap[proof.matchId].orEmpty()
+        ProofMatchPlayersPublishDialog(
+            tournament = matchedTournament,
+            matchTitleFallback = proof.matchTitle,
+            participants = participantsList,
+            isBusy = isBusy,
+            onDismiss = { selectedProofForPlayers = null },
+            onPublishWinners = onSettleMatchResults,
+        )
     }
 }
 
