@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -69,10 +71,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ArenaCatalog
+import com.example.data.ArenaLanguage
 import com.example.data.ArenaNotificationHelper
 import com.example.data.ArenaNotificationScheduler
 import com.example.data.ArenaRepository
+import com.example.data.ArenaToastLocalizer
 import com.example.data.DeviceIdentity
+import com.example.data.LocalArenaLanguage
 import com.example.data.ThemePreferences
 import com.example.data.model.AppScreen
 import com.example.data.model.BottomNavTab
@@ -139,6 +144,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isDarkTheme by themePrefs.isDarkTheme.collectAsStateWithLifecycle(initialValue = true)
+            val appLanguage by themePrefs.appLanguage.collectAsStateWithLifecycle(initialValue = ArenaLanguage.BN)
             val notifPromptShown by themePrefs.notifPromptShown.collectAsStateWithLifecycle(initialValue = true)
             val scope = rememberCoroutineScope()
 
@@ -239,44 +245,48 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            BattleArenaTheme(darkTheme = isDarkTheme) {
-                val stage: RootStage = when {
-                    !splashTimerDone -> RootStage.Splash
-                    firebaseConfigMissing -> RootStage.MissingConfig
-                    repository == null -> RootStage.Splash
-                    currentUser == null -> RootStage.Auth
-                    else -> RootStage.SignedIn(currentUser!!)
-                }
+            CompositionLocalProvider(LocalArenaLanguage provides appLanguage) {
+                BattleArenaTheme(darkTheme = isDarkTheme) {
+                    val stage: RootStage = when {
+                        !splashTimerDone -> RootStage.Splash
+                        firebaseConfigMissing -> RootStage.MissingConfig
+                        repository == null -> RootStage.Splash
+                        currentUser == null -> RootStage.Auth
+                        else -> RootStage.SignedIn(currentUser!!)
+                    }
 
-                when (stage) {
-                    RootStage.Splash -> ArenaSplashScreen(logoBitmap = splashLogoBitmap)
-                    RootStage.MissingConfig -> MissingFirebaseConfigScreen(
-                        logoBitmap = splashLogoBitmap,
-                        onRetry = {
-                            splashTimerDone = false
-                            initAttempt += 1
-                        },
-                    )
-                    RootStage.Auth -> AuthScreen(
-                        isDarkTheme = isDarkTheme,
-                        onToggleTheme = { scope.launch { themePrefs.setDarkTheme(!isDarkTheme) } },
-                        onAuthSuccess = {
-                            currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
-                        },
-                    )
-                    is RootStage.SignedIn -> {
-                        val activeRepo = repository
-                        if (activeRepo != null) {
-                            key(stage.user.uid) {
-                                AuthenticatedBattleArena(
-                                    user = stage.user,
-                                    repository = activeRepo,
-                                    deviceKey = deviceKey,
-                                    isDarkTheme = isDarkTheme,
-                                    notifPromptShown = notifPromptShown,
-                                    onToggleTheme = { scope.launch { themePrefs.setDarkTheme(!isDarkTheme) } },
-                                    onMarkNotifPromptShown = { scope.launch { themePrefs.markNotifPromptShown() } },
-                                )
+                    when (stage) {
+                        RootStage.Splash -> ArenaSplashScreen(logoBitmap = splashLogoBitmap)
+                        RootStage.MissingConfig -> MissingFirebaseConfigScreen(
+                            logoBitmap = splashLogoBitmap,
+                            onRetry = {
+                                splashTimerDone = false
+                                initAttempt += 1
+                            },
+                        )
+                        RootStage.Auth -> AuthScreen(
+                            isDarkTheme = isDarkTheme,
+                            onToggleTheme = { scope.launch { themePrefs.setDarkTheme(!isDarkTheme) } },
+                            onAuthSuccess = {
+                                currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+                            },
+                        )
+                        is RootStage.SignedIn -> {
+                            val activeRepo = repository
+                            if (activeRepo != null) {
+                                key(stage.user.uid) {
+                                    AuthenticatedBattleArena(
+                                        user = stage.user,
+                                        repository = activeRepo,
+                                        deviceKey = deviceKey,
+                                        isDarkTheme = isDarkTheme,
+                                        appLanguage = appLanguage,
+                                        notifPromptShown = notifPromptShown,
+                                        onToggleTheme = { scope.launch { themePrefs.setDarkTheme(!isDarkTheme) } },
+                                        onSetAppLanguage = { lang -> scope.launch { themePrefs.setAppLanguage(lang) } },
+                                        onMarkNotifPromptShown = { scope.launch { themePrefs.markNotifPromptShown() } },
+                                    )
+                                }
                             }
                         }
                     }
@@ -292,8 +302,10 @@ private fun AuthenticatedBattleArena(
     repository: ArenaRepository,
     deviceKey: String,
     isDarkTheme: Boolean,
+    appLanguage: ArenaLanguage,
     notifPromptShown: Boolean,
     onToggleTheme: () -> Unit,
+    onSetAppLanguage: (ArenaLanguage) -> Unit,
     onMarkNotifPromptShown: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -335,6 +347,8 @@ private fun AuthenticatedBattleArena(
     val adminMatchProofsState by viewModel.adminMatchProofsState.collectAsStateWithLifecycle()
     val matchDealMessagesState by viewModel.matchDealMessagesState.collectAsStateWithLifecycle()
     val matchDealsState by viewModel.matchDealsState.collectAsStateWithLifecycle()
+    val adminMatchDealsState by viewModel.adminMatchDealsState.collectAsStateWithLifecycle()
+    val privateDealMessagesState by viewModel.privateDealMessagesState.collectAsStateWithLifecycle()
     val dealCredentialsMap by viewModel.dealCredentialsMap.collectAsStateWithLifecycle()
     val myVideoReportsState by viewModel.myVideoReportsState.collectAsStateWithLifecycle()
     val adminVideoReportsState by viewModel.adminVideoReportsState.collectAsStateWithLifecycle()
@@ -354,16 +368,28 @@ private fun AuthenticatedBattleArena(
     val adminMatchProofs = (adminMatchProofsState as? UiState.Success)?.data.orEmpty()
     val matchDealMessages = (matchDealMessagesState as? UiState.Success)?.data.orEmpty()
     val matchDeals = (matchDealsState as? UiState.Success)?.data.orEmpty()
+    val adminMatchDeals = (adminMatchDealsState as? UiState.Success)?.data.orEmpty()
+    val privateDealMessages = (privateDealMessagesState as? UiState.Success)?.data.orEmpty()
     val myVideoReports = (myVideoReportsState as? UiState.Success)?.data.orEmpty()
     val adminVideoReports = (adminVideoReportsState as? UiState.Success)?.data.orEmpty()
 
-    LaunchedEffect(matchDeals, hasAdminAccess) {
-        viewModel.loadDealCredentialsIfAuthorized(matchDeals, hasAdminAccess)
+    var activePrivateDealId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(activePrivateDealId) {
+        viewModel.selectPrivateDeal(activePrivateDealId)
     }
 
-    val openDealsCount = remember(matchDeals) {
+    LaunchedEffect(matchDeals, adminMatchDeals, hasAdminAccess) {
+        val visibleForCredentials = if (hasAdminAccess) (matchDeals + adminMatchDeals).distinctBy { it.id } else matchDeals
+        viewModel.loadDealCredentialsIfAuthorized(visibleForCredentials, hasAdminAccess)
+    }
+
+    val openDealsCount = remember(matchDeals, user.uid) {
         matchDeals.count {
-            it.parsedStatus == MatchDealStatus.OPEN || it.parsedStatus == MatchDealStatus.NEGOTIATING
+            (it.parsedStatus == MatchDealStatus.PENDING_INVITE && it.opponentUid == user.uid) ||
+                it.parsedStatus == MatchDealStatus.NEGOTIATING ||
+                it.parsedStatus == MatchDealStatus.ADMIN_REVIEW ||
+                it.parsedStatus == MatchDealStatus.SCHEDULED
         }
     }
 
@@ -382,9 +408,9 @@ private fun AuthenticatedBattleArena(
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Notify admin locally when a new dual-approved deal enters ADMIN_REVIEW
-    LaunchedEffect(hasAdminAccess, matchDeals, profile?.notificationsEnabled) {
+    LaunchedEffect(hasAdminAccess, adminMatchDeals, profile?.notificationsEnabled) {
         if (hasAdminAccess && profile?.notificationsEnabled == true) {
-            matchDeals.filter { it.parsedStatus == MatchDealStatus.ADMIN_REVIEW }.forEach { deal ->
+            adminMatchDeals.filter { it.parsedStatus == MatchDealStatus.ADMIN_REVIEW }.forEach { deal ->
                 if (alertedAdminDealIds.add(deal.id)) {
                     withContext(Dispatchers.IO) {
                         ArenaNotificationHelper.showNotification(
@@ -400,9 +426,10 @@ private fun AuthenticatedBattleArena(
         }
     }
 
+    val latestLanguage by rememberUpdatedState(appLanguage)
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showSnackbar(ArenaToastLocalizer.localize(msg, latestLanguage))
         }
     }
 
@@ -662,6 +689,7 @@ private fun AuthenticatedBattleArena(
                                     BottomNavTab.PROFILE -> ProfileScreen(
                                         profile = profile,
                                         isDarkTheme = isDarkTheme,
+                                        appLanguage = appLanguage,
                                         isAdmin = hasAdminAccess,
                                         isPrimaryAdmin = viewModel.isPrimaryAdmin,
                                         isModerator = isModerator,
@@ -674,6 +702,7 @@ private fun AuthenticatedBattleArena(
                                         onLeaderboard = { currentScreen = AppScreen.Leaderboard },
                                         onMyMatches = { currentScreen = AppScreen.MyJoinedMatches },
                                         onToggleTheme = onToggleTheme,
+                                        onSetAppLanguage = onSetAppLanguage,
                                         onSupportChat = openTelegramDirect,
                                         onTerms = { currentScreen = AppScreen.Terms },
                                         onOpenAdmin = {
@@ -902,10 +931,16 @@ private fun AuthenticatedBattleArena(
                         profile = profile,
                         messages = matchDealMessages,
                         deals = matchDeals,
+                        privateRoomMessages = privateDealMessages,
+                        activePrivateDealId = activePrivateDealId,
                         dealCredentialsMap = dealCredentialsMap,
                         isAdmin = hasAdminAccess,
                         isBusy = isBusy,
-                        onBack = goHome,
+                        onBack = {
+                            activePrivateDealId = null
+                            goHome()
+                        },
+                        onSelectPrivateDeal = { dealId -> activePrivateDealId = dealId },
                         onCopyToast = { viewModel.emitMessage(it) },
                         onOpenVideoReport = { code ->
                             videoReportInitialCode = code
@@ -914,28 +949,38 @@ private fun AuthenticatedBattleArena(
                         onSendMessage = { msg, done ->
                             viewModel.sendMatchDealMessage(playerTag, msg, done)
                         },
-                        onCreateDeal = { gameCategory, modeLabel, mapName, entryFee, rulesNote, scheduleLabel, targetOpponentTag, done ->
+                        onSendPrivateMessage = { dealId, msg, done ->
+                            viewModel.sendPrivateDealMessage(dealId, playerTag, msg, done)
+                        },
+                        onSearchUsernames = { q -> viewModel.searchUsernames(q) },
+                        onSendUsernameChallenge = { targetTag, gameCategory, modeLabel, mapName, entryFee, rulesNote, scheduleLabel, done ->
                             val currentProfile = profile
                             if (currentProfile != null) {
-                                viewModel.createMatchDeal(
+                                viewModel.sendUsernameChallenge(
                                     profile = currentProfile,
+                                    targetGamerTag = targetTag,
                                     gameCategory = gameCategory,
                                     modeLabel = modeLabel,
                                     mapName = mapName,
                                     entryFee = entryFee,
                                     rulesNote = rulesNote,
                                     scheduleLabel = scheduleLabel,
-                                    targetOpponentTag = targetOpponentTag,
                                     onDone = done,
                                 )
                             } else {
                                 viewModel.emitMessage("প্রোফাইল লোড হয়নি। একটু অপেক্ষা করুন।")
                             }
                         },
-                        onJoinDeal = { deal, done ->
+                        onRespondInvite = { deal, accept, onAcceptedRoom, onDeclined ->
                             val currentProfile = profile
                             if (currentProfile != null) {
-                                viewModel.joinDealForNegotiation(currentProfile, deal, done)
+                                viewModel.respondToChallengeInvite(
+                                    profile = currentProfile,
+                                    deal = deal,
+                                    accept = accept,
+                                    onAcceptedOpenRoom = onAcceptedRoom,
+                                    onDeclined = onDeclined,
+                                )
                             } else {
                                 viewModel.emitMessage("প্রোফাইল লোড হয়নি। একটু অপেক্ষা করুন।")
                             }
@@ -954,14 +999,6 @@ private fun AuthenticatedBattleArena(
                         },
                         onApproveDeal = { deal, done ->
                             viewModel.approveDealTerms(deal, done)
-                        },
-                        onCancelDeal = { deal, done ->
-                            val currentProfile = profile
-                            if (currentProfile != null) {
-                                viewModel.cancelOpenMatchDeal(currentProfile, deal, done)
-                            } else {
-                                viewModel.emitMessage("প্রোফাইল লোড হয়নি। একটু অপেক্ষা করুন।")
-                            }
                         },
                     )
 
@@ -1020,8 +1057,9 @@ private fun AuthenticatedBattleArena(
                                 paymentConfig = paymentConfig,
                                 modePresets = modePresets,
                                 adminMatchParticipants = adminMatchParticipants,
+                                adminMatchParticipantsLoading = adminMatchParticipantsState is UiState.Loading,
                                 matchProofs = adminMatchProofs,
-                                matchDeals = matchDeals,
+                                matchDeals = adminMatchDeals,
                                 dealCredentialsMap = dealCredentialsMap,
                                 videoReports = adminVideoReports,
                                 proofMatchParticipantsMap = proofMatchParticipantsMap,
@@ -1118,6 +1156,9 @@ private fun AuthenticatedBattleArena(
                                 },
                                 onPaySingleParticipant = { t, p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, done ->
                                     viewModel.adminPaySingleParticipant(t, p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, done)
+                                },
+                                onAwardTournamentWinnerDirect = { t, winner, prizeAmt, kills, done ->
+                                    viewModel.adminAwardTournamentWinnerDirect(t, winner, prizeAmt, kills, done)
                                 },
                                 onMarkMatchCompleted = { t, participants, done ->
                                     viewModel.adminMarkMatchCompleted(t, participants, done)

@@ -103,19 +103,30 @@ object ArenaCatalog {
     fun resolvedPresetFor(modeId: String, savedPresets: Map<String, ModePrizePreset>): ModePrizePreset =
         savedPresets[modeId] ?: defaultPresetFor(modeId)
 
-    fun prizeBreakdownFor(tournament: Tournament): List<PrizeTier> {
+    fun prizeBreakdownFor(
+        tournament: Tournament,
+        language: ArenaLanguage = ArenaLanguage.BN,
+    ): List<PrizeTier> {
         if (!isBrMode(tournament.modeId) || tournament.maxSlots <= 8L) {
             val winnerPrize = tournament.rankPrizes.firstOrNull()?.takeIf { it > 0L } ?: tournament.totalPrize
             return listOf(
-                PrizeTier("বিজয়ী (#১)", winnerPrize),
+                PrizeTier(arenaText(language, "বিজয়ী (#১)", "Winner (#1)"), winnerPrize),
                 PrizeTier(
-                    if (isEFootballMode(tournament.modeId)) "প্রতি গোল বোনাস" else "প্রতি কিল বোনাস",
+                    if (isEFootballMode(tournament.modeId)) {
+                        arenaText(language, "প্রতি গোল বোনাস", "Per Goal Bonus")
+                    } else {
+                        arenaText(language, "প্রতি কিল বোনাস", "Per Kill Bonus")
+                    },
                     tournament.perKill
                 ),
             )
         }
         val activeRanks = if (tournament.rankCount == 3) 3 else 5
-        val labels = listOf("বইয়াহ (#১)", "২য় স্থান (#২)", "৩য় স্থান (#৩)", "৪র্থ স্থান (#৪)", "৫ম স্থান (#৫)")
+        val labels = if (language == ArenaLanguage.EN) {
+            listOf("Booyah (#1)", "2nd Place (#2)", "3rd Place (#3)", "4th Place (#4)", "5th Place (#5)")
+        } else {
+            listOf("বইয়াহ (#১)", "২য় স্থান (#২)", "৩য় স্থান (#৩)", "৪র্থ স্থান (#৪)", "৫ম স্থান (#৫)")
+        }
         val rankTiers = if (tournament.rankPrizes.isNotEmpty()) {
             (0 until activeRanks).map { idx ->
                 PrizeTier(labels[idx], tournament.rankPrizes.getOrElse(idx) { 0L })
@@ -135,7 +146,7 @@ object ArenaCatalog {
                 PrizeTier(labels[4], (tournament.totalPrize * 0.06).toLong()),
             )
         }
-        return rankTiers + PrizeTier("প্রতি কিল বোনাস", tournament.perKill)
+        return rankTiers + PrizeTier(arenaText(language, "প্রতি কিল বোনাস", "Per Kill Bonus"), tournament.perKill)
     }
 
     val ARENA_TIME_ZONE: java.util.TimeZone = java.util.TimeZone.getTimeZone("Asia/Dhaka")
@@ -157,10 +168,112 @@ object ArenaCatalog {
     fun arenaCalendar(millis: Long = System.currentTimeMillis()): java.util.Calendar =
         java.util.Calendar.getInstance(ARENA_TIME_ZONE).apply { timeInMillis = millis }
 
-    fun formatMatchDateTime(startAtMillis: Long, fallback: String): String {
-        if (startAtMillis <= 0L) return fallback.ifBlank { "শীঘ্রই শুরু হবে" }
+    fun formatMatchDateTime(
+        startAtMillis: Long,
+        fallback: String,
+        language: ArenaLanguage = ArenaLanguage.BN,
+    ): String {
+        if (startAtMillis <= 0L) return fallback.ifBlank { arenaText(language, "শীঘ্রই শুরু হবে", "Starting Soon") }
         return "${matchDateFmt.get()!!.format(java.util.Date(startAtMillis))} BD"
     }
+
+    fun HeroSlide.localizedTitle(language: ArenaLanguage): String = when (bannerResId) {
+        R.drawable.img_hero_deposit_guide -> arenaText(language, title, "Easy Deposit & Withdraw")
+        R.drawable.img_hero_tournament -> arenaText(language, title, "Free Fire & eFootball Live")
+        R.drawable.img_hero_giveaway -> arenaText(language, title, "Free Matches & Daily Prizes")
+        else -> title
+    }
+
+    fun HeroSlide.localizedSubtitle(language: ArenaLanguage): String = when (bannerResId) {
+        R.drawable.img_hero_deposit_guide -> arenaText(
+            language,
+            subtitle,
+            "Fast deposits via bKash, Nagad & Rocket and instant withdrawal from Winning Wallet",
+        )
+        R.drawable.img_hero_tournament -> arenaText(
+            language,
+            subtitle,
+            "Official custom rooms, 48-slot BR, 1v1 / 2v2 Clash Squad & eFootball matches",
+        )
+        R.drawable.img_hero_giveaway -> arenaText(
+            language,
+            subtitle,
+            "Daily free matches, rank prizes and live verified player leaderboard",
+        )
+        else -> subtitle
+    }
+
+    fun HeroSlide.localizedCtaLabel(language: ArenaLanguage): String = when (bannerResId) {
+        R.drawable.img_hero_deposit_guide -> arenaText(language, ctaLabel, "Watch Guide")
+        R.drawable.img_hero_tournament -> arenaText(language, ctaLabel, "View Matches")
+        R.drawable.img_hero_giveaway -> arenaText(language, ctaLabel, "Join Now")
+        else -> ctaLabel
+    }
+
+    fun HeroSlide.localizedBadge(language: ArenaLanguage): String = when (bannerResId) {
+        R.drawable.img_hero_deposit_guide -> arenaText(language, badge, "GUIDE")
+        R.drawable.img_hero_tournament -> arenaText(language, badge, "LIVE ARENA")
+        R.drawable.img_hero_giveaway -> arenaText(language, badge, "REWARDS")
+        else -> badge
+    }
+
+    fun GameMode.localizedSubtitle(language: ArenaLanguage): String =
+        if (language == ArenaLanguage.BN) subtitle
+        else when (id) {
+            "br_solo" -> "Per-Kill Rewards"
+            "br_duo" -> "2-Player Survival"
+            "daily_scrims" -> "Squad Practice"
+            "lone_wolf_2v2" -> "Tactical Cage Duel"
+            "lost_to_win" -> "Reverse Challenge"
+            "lone_wolf" -> "1v1 Reflex Battle"
+            "cs_headshot" -> "Headshot Only 2v2"
+            "special_match" -> "Mega Event Lobby"
+            "free_match" -> "Free Entry Room"
+            "efootball_1v1" -> "1v1 Online Match"
+            "efootball_2v2" -> "2v2 Co-Op Match"
+            else -> subtitle
+        }
+
+    fun GameMode.localizedBadge(language: ArenaLanguage): String =
+        if (language == ArenaLanguage.BN) badgeText
+        else when (id) {
+            "br_solo" -> "BATTLE ROYALE"
+            "br_duo" -> "DUO ROYALE"
+            "daily_scrims" -> "DAILY SCRIM"
+            "lone_wolf_2v2" -> "2V2 MODE"
+            "lost_to_win" -> "FUN MODE"
+            "lone_wolf" -> "1V1 DUEL"
+            "cs_headshot" -> "HEADSHOT"
+            "special_match" -> "SPECIAL EVENT"
+            "free_match" -> "FREE ROOM"
+            "efootball_1v1" -> "EFOOTBALL 1V1"
+            "efootball_2v2" -> "EFOOTBALL 2V2"
+            else -> badgeText
+        }
+
+    fun ShopPackPreview.localizedTitle(language: ArenaLanguage): String =
+        if (language == ArenaLanguage.BN) title
+        else when (id) {
+            "d_115" -> "115 Diamonds"
+            "d_240" -> "240 Diamonds"
+            "d_610" -> "610 Diamonds"
+            "w_pass" -> "Weekly Membership"
+            "m_pass" -> "Monthly Membership"
+            "evo_pass" -> "Evo Access Pass"
+            else -> title
+        }
+
+    fun ShopPackPreview.localizedSubtitle(language: ArenaLanguage): String =
+        if (language == ArenaLanguage.BN) category
+        else when (id) {
+            "d_115", "d_240", "d_610" -> "Instant Top-Up"
+            "w_pass", "m_pass" -> "Game Pass"
+            "evo_pass" -> "Exclusive"
+            else -> category
+        }
+
+    fun ShopPackPreview.localizedStatusTag(language: ArenaLanguage): String =
+        arenaText(language, tag, "Coming Soon")
 
     fun formatCurrentArenaTime(nowMillis: Long = System.currentTimeMillis()): String {
         return "${arenaClockFmt.get()!!.format(java.util.Date(nowMillis))} BD"

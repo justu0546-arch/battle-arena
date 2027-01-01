@@ -102,7 +102,7 @@ service cloud.firestore {
     function isValidArenaNotification(data) {
       return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
              data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
-             data.type in ['ANNOUNCEMENT', 'ROOM_ALERT', 'BONUS', 'DEPOSIT_ADDED', 'WINNING_REWARD', 'WITHDRAW_COMPLETED', 'REFUND', 'DEAL_APPROVAL_REQUEST'] &&
+             data.type in ['ANNOUNCEMENT', 'ROOM_ALERT', 'BONUS', 'DEPOSIT_ADDED', 'WINNING_REWARD', 'WITHDRAW_COMPLETED', 'REFUND', 'DEAL_APPROVAL_REQUEST', 'CHALLENGE_INVITE'] &&
              (!('matchCode' in data) || (data.matchCode is string && data.matchCode.size() <= 32)) &&
              (!('targetUserIds' in data) || (data.targetUserIds is list && data.targetUserIds.size() <= 500)) &&
              data.visibility in ['PUBLIC', 'TARGETED'] &&
@@ -218,28 +218,10 @@ service cloud.firestore {
              data.roomPassword is string && data.roomPassword.size() <= 40 &&
              data.winnerUid is string && data.winnerUid.size() <= 128 &&
              data.winnerTag is string && data.winnerTag.size() <= 40 &&
-             data.status in ['OPEN', 'NEGOTIATING', 'ADMIN_REVIEW', 'SCHEDULED', 'SETTLED', 'CANCELLED', 'REFUNDED'] &&
-             data.visibility == 'PUBLIC' &&
+             data.status in ['PENDING_INVITE', 'OPEN', 'NEGOTIATING', 'ADMIN_REVIEW', 'SCHEDULED', 'SETTLED', 'CANCELLED', 'REFUNDED'] &&
+             data.visibility in ['PRIVATE', 'PUBLIC'] &&
              isValidServerTime(data.createdAt) &&
              isValidServerTime(data.updatedAt);
-    }
-
-    function isValidOpenDealCancelRefund(userId) {
-      let dealId = incoming().get('lastTrxRef', '');
-      return isOwner(userId) &&
-             incoming().balance >= existing().balance &&
-             incoming().winningBalance >= existing().winningBalance &&
-             isValidId(dealId) &&
-             exists(/databases/$(database)/documents/matchDeals/$(dealId)) &&
-             get(/databases/$(database)/documents/matchDeals/$(dealId)).data.creatorUid == userId &&
-             get(/databases/$(database)/documents/matchDeals/$(dealId)).data.status == 'OPEN' &&
-             getAfter(/databases/$(database)/documents/matchDeals/$(dealId)).data.status == 'CANCELLED' &&
-             incoming().balance == existing().balance + get(/databases/$(database)/documents/matchDeals/$(dealId)).data.creatorPaidFromDeposit &&
-             incoming().winningBalance == existing().winningBalance + get(/databases/$(database)/documents/matchDeals/$(dealId)).data.creatorPaidFromWinning &&
-             incoming().matchesPlayed == existing().matchesPlayed &&
-             incoming().matchesWon == existing().matchesWon &&
-             incoming().totalEarnings == existing().totalEarnings &&
-             incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'winningBalance', 'lastTrxRef', 'updatedAt']);
     }
 
     function isValidDualDealEscrowDebit(userId) {
@@ -327,8 +309,8 @@ service cloud.firestore {
              data.reasonCategory is string && data.reasonCategory.size() >= 1 && data.reasonCategory.size() <= 40 &&
              data.description is string && data.description.size() <= 400 &&
              data.durationMs is int && data.durationMs >= 500 && data.durationMs <= 16000 &&
-             data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 6000000 &&
-             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 12 &&
+             data.fileSizeBytes is int && data.fileSizeBytes > 0 && data.fileSizeBytes <= 21000000 &&
+             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 45 &&
              data.mimeType is string && data.mimeType.size() <= 40 &&
              data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 120000 &&
              data.status in ['OPEN', 'REVIEWED', 'ACTION_TAKEN', 'DISMISSED'] &&
@@ -435,7 +417,6 @@ service cloud.firestore {
                          (isModerator() && existing().get('email', '').lower() != 'rifaddahned@gmail.com') || (
                            existing().get('banned', false) == false && (
                              isValidWinningToDepositTransfer(userId) ||
-                             isValidOpenDealCancelRefund(userId) ||
                              isValidDualDealEscrowDebit(userId) || (
                                isOwner(userId) &&
                                incoming().winningBalance <= existing().winningBalance &&
@@ -511,15 +492,7 @@ service cloud.firestore {
                                      existsAfter(/databases/$(database)/documents/usedTrxIds/$(incoming().reference)))
                                  )) ||
                                (incoming().txType == 'WITHDRAWAL' && incoming().status == 'PENDING' && isWithinWithdrawLimit(incoming().amount)) ||
-                               (incoming().txType in ['ENTRY_FEE', 'TRANSFER'] && incoming().status == 'COMPLETED') ||
-                               (incoming().txType == 'REFUND' &&
-                                 incoming().status == 'COMPLETED' &&
-                                 isValidId(incoming().reference) &&
-                                 exists(/databases/$(database)/documents/matchDeals/$(incoming().reference)) &&
-                                 get(/databases/$(database)/documents/matchDeals/$(incoming().reference)).data.creatorUid == request.auth.uid &&
-                                 get(/databases/$(database)/documents/matchDeals/$(incoming().reference)).data.status == 'OPEN' &&
-                                 getAfter(/databases/$(database)/documents/matchDeals/$(incoming().reference)).data.status == 'CANCELLED' &&
-                                 incoming().amount == get(/databases/$(database)/documents/matchDeals/$(incoming().reference)).data.entryFee)
+                               (incoming().txType in ['ENTRY_FEE', 'TRANSFER'] && incoming().status == 'COMPLETED')
                              )) ||
                              // Allow dual-approval deal finalizer to record ENTRY_FEE ledger for both players atomically
                              isValidDualDealLedgerEntry(incoming())
@@ -594,14 +567,23 @@ service cloud.firestore {
                        isValidArenaNotification(incoming()) && (
                          isAdmin() || (
                            isSignedIn() &&
-                           isNotBanned() &&
-                           incoming().type == 'DEAL_APPROVAL_REQUEST' &&
-                           incoming().visibility == 'TARGETED' &&
-                           'matchCode' in incoming() &&
-                           isValidId(incoming().matchCode) &&
-                           exists(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)) &&
-                           get(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.status == 'NEGOTIATING' &&
-                           getAfter(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.status == 'ADMIN_REVIEW'
+                           isNotBanned() && (
+                             (incoming().type == 'DEAL_APPROVAL_REQUEST' &&
+                              incoming().visibility == 'TARGETED' &&
+                              'matchCode' in incoming() &&
+                              isValidId(incoming().matchCode) &&
+                              exists(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)) &&
+                              get(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.status == 'NEGOTIATING' &&
+                              getAfter(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.status == 'ADMIN_REVIEW') ||
+                             (incoming().type == 'CHALLENGE_INVITE' &&
+                              incoming().visibility == 'TARGETED' &&
+                              'matchCode' in incoming() &&
+                              isValidId(incoming().matchCode) &&
+                              existsAfter(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)) &&
+                              getAfter(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.creatorUid == request.auth.uid &&
+                              getAfter(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.status == 'PENDING_INVITE' &&
+                              incoming().targetUserIds == [getAfter(/databases/$(database)/documents/matchDeals/$(incoming().matchCode)).data.opponentUid])
+                           )
                          )
                        );
       allow update: if isAdmin() &&
@@ -780,10 +762,35 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(msgId);
     }
 
-    // --- P2P MATCH DEALS (Negotiation -> Dual Approval Deferred Escrow -> Admin Fix -> Auto-Delete on Settle) ---
+    // --- PRIVACY-SAFE PUBLIC USERNAME LOOKUP (Only Game ID Name; never exposes private UID/phone/email) ---
+    match /playerUsernames/{tagDocId} {
+      allow get: if isSignedIn() && isValidId(tagDocId);
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() &&
+                               isNotBanned() &&
+                               isValidId(tagDocId) &&
+                               incoming().keys().hasAll(['tagDocId', 'normalizedTag', 'gamerTag', 'userId', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['tagDocId', 'normalizedTag', 'gamerTag', 'userId', 'updatedAt']) &&
+                               incoming().tagDocId == tagDocId &&
+                               incoming().userId is string &&
+                               incoming().gamerTag is string && incoming().gamerTag.size() >= 1 && incoming().gamerTag.size() <= 30 &&
+                               incoming().normalizedTag is string && incoming().normalizedTag.size() >= 1 && incoming().normalizedTag.size() <= 30 &&
+                               isValidServerTime(incoming().updatedAt) &&
+                               (isAdmin() || incoming().userId == request.auth.uid);
+      allow delete: if isAdmin() && isValidId(tagDocId);
+    }
+
+    // --- PRIVATE 1v1 CHALLENGE DEALS (Username Invite -> Isolated Private Room -> Locked Escrow -> Admin Control) ---
     match /matchDeals/{dealId} {
-      allow get: if isSignedIn() && isValidId(dealId) && (isAdmin() || (resource != null && existing().visibility == 'PUBLIC'));
-      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+      allow get: if isSignedIn() && isValidId(dealId) && (
+        isAdmin() ||
+        (resource != null && (request.auth.uid == existing().creatorUid || request.auth.uid == existing().opponentUid))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        request.auth.uid == existing().creatorUid ||
+        request.auth.uid == existing().opponentUid
+      );
 
       allow create: if isSignedIn() &&
                        isNotBanned() &&
@@ -808,9 +815,11 @@ service cloud.firestore {
                        ]) &&
                        isValidMatchDeal(incoming()) &&
                        incoming().creatorUid == request.auth.uid &&
-                       incoming().status == 'OPEN' &&
-                       incoming().opponentUid == '' &&
-                       incoming().opponentTag == '' &&
+                       incoming().opponentUid.size() >= 1 &&
+                       incoming().opponentUid != request.auth.uid &&
+                       incoming().opponentTag.size() >= 1 &&
+                       incoming().status == 'PENDING_INVITE' &&
+                       incoming().visibility == 'PRIVATE' &&
                        incoming().adminWinningPrize == 0 &&
                        incoming().roomId == '' &&
                        incoming().roomPassword == '' &&
@@ -832,11 +841,11 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt && (
                          isAdmin() || (
                            isNotBanned() && (
-                             // Action 1: Challenger joins OPEN deal to start customizing together
-                             (existing().status == 'OPEN' &&
-                              existing().creatorUid != request.auth.uid &&
+                             // Action 1: Invited opponent accepts PENDING_INVITE -> opens Private 1v1 Room (NEGOTIATING)
+                             (existing().status == 'PENDING_INVITE' &&
+                              request.auth.uid == existing().opponentUid &&
                               incoming().status == 'NEGOTIATING' &&
-                              incoming().opponentUid == request.auth.uid &&
+                              incoming().opponentUid == existing().opponentUid &&
                               incoming().opponentTag.size() >= 1 &&
                               incoming().entryFee == existing().entryFee &&
                               incoming().totalPot == existing().totalPot &&
@@ -845,9 +854,9 @@ service cloud.firestore {
                               incoming().opponentPaidFromDeposit == 0 &&
                               incoming().opponentPaidFromWinning == 0 &&
                               incoming().diff(existing()).affectedKeys().hasOnly([
-                                'opponentUid', 'opponentTag', 'status', 'updatedAt'
+                                'opponentTag', 'status', 'updatedAt'
                               ])) ||
-                             // Action 2: Either player edits terms in NEGOTIATING (bumps termsVersion & resets both approvals)
+                             // Action 2: Either player edits terms in Private Room (bumps termsVersion & resets both approvals)
                              (existing().status == 'NEGOTIATING' &&
                               request.auth.uid in [existing().creatorUid, existing().opponentUid] &&
                               incoming().status == 'NEGOTIATING' &&
@@ -877,11 +886,11 @@ service cloud.firestore {
                                  incoming().get('creatorApprovedVersion', 0) == existing().get('creatorApprovedVersion', 0) &&
                                  incoming().diff(existing()).affectedKeys().hasOnly(['opponentApprovedVersion', 'noRefundAccepted', 'updatedAt']))
                               )) ||
-                             // Action 4: Second player approves same termsVersion -> atomic dual escrow debit + ADMIN_REVIEW
+                             // Action 4: Second player approves same termsVersion -> atomic dual debit + ADMIN_REVIEW lock
                              isValidDealDualFinalize(dealId) ||
-                             // Action 5: Cancel before escrow (OPEN creator cancel or NEGOTIATING either player cancel)
-                             ((existing().status == 'OPEN' && existing().creatorUid == request.auth.uid ||
-                               existing().status == 'NEGOTIATING' && request.auth.uid in [existing().creatorUid, existing().opponentUid]) &&
+                             // Action 5: Only PENDING_INVITE (pre-acceptance) may be declined or withdrawn; post-accept deals are strictly Admin-controlled
+                             (existing().status == 'PENDING_INVITE' &&
+                              request.auth.uid in [existing().creatorUid, existing().opponentUid] &&
                               incoming().status == 'CANCELLED' &&
                               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
                            )
@@ -889,6 +898,40 @@ service cloud.firestore {
                        );
 
       allow delete: if isAdmin() && isValidId(dealId);
+
+      // Private 1v1 mini-chat inside the isolated room — readable & writable ONLY by creator, opponent, or Admin!
+      match /messages/{msgId} {
+        allow get, list: if isSignedIn() && isValidId(dealId) && (
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/matchDeals/$(dealId)) &&
+           request.auth.uid in [
+             get(/databases/$(database)/documents/matchDeals/$(dealId)).data.creatorUid,
+             get(/databases/$(database)/documents/matchDeals/$(dealId)).data.opponentUid
+           ])
+        );
+        allow create: if isSignedIn() &&
+                         isNotBanned() &&
+                         isValidId(dealId) &&
+                         isValidId(msgId) &&
+                         exists(/databases/$(database)/documents/matchDeals/$(dealId)) &&
+                         (isAdmin() ||
+                          request.auth.uid in [
+                            get(/databases/$(database)/documents/matchDeals/$(dealId)).data.creatorUid,
+                            get(/databases/$(database)/documents/matchDeals/$(dealId)).data.opponentUid
+                          ]) &&
+                         incoming().keys().hasAll(['userId', 'playerTag', 'senderRole', 'message', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'playerTag', 'senderRole', 'message', 'createdAt']) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().playerTag is string && incoming().playerTag.size() >= 1 && incoming().playerTag.size() <= 40 &&
+                         incoming().message is string && incoming().message.size() >= 1 && incoming().message.size() <= 500 &&
+                         isValidServerTime(incoming().createdAt) && (
+                           (isPrimaryAdmin() && incoming().senderRole in ['OWNER', 'PLAYER']) ||
+                           (isModerator() && incoming().senderRole in ['MOD', 'PLAYER']) ||
+                           (!isAdmin() && incoming().senderRole == 'PLAYER')
+                         );
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(dealId) && isValidId(msgId);
+      }
 
       // Private Room ID & Password storage — strictly readable ONLY by creator, opponent, or Admin!
       match /roomAccess/{credId} {
@@ -957,7 +1000,7 @@ service cloud.firestore {
                          isValidId(chunkId) &&
                          incoming().keys().hasAll(['chunkIndex', 'data']) &&
                          incoming().keys().hasOnly(['chunkIndex', 'data']) &&
-                         incoming().chunkIndex is int && incoming().chunkIndex >= 0 && incoming().chunkIndex < 12 &&
+                         incoming().chunkIndex is int && incoming().chunkIndex >= 0 && incoming().chunkIndex < 45 &&
                          incoming().data is string && incoming().data.size() >= 1 && incoming().data.size() <= 700000 &&
                          (existsAfter(/databases/$(database)/documents/playerReports/$(reportId)) &&
                           getAfter(/databases/$(database)/documents/playerReports/$(reportId)).data.reporterUid == request.auth.uid);

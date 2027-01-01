@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Paid
 import androidx.compose.material.icons.rounded.Shield
@@ -70,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.data.ArenaLanguage
+import com.example.data.arenaStr
 import com.example.data.model.UserProfile
 import com.example.ui.components.ArenaLogoBadge
 import com.example.ui.components.BattleArenaWordmark
@@ -85,6 +88,7 @@ import com.example.ui.theme.LocalArenaColors
 fun ProfileScreen(
     profile: UserProfile?,
     isDarkTheme: Boolean,
+    appLanguage: ArenaLanguage = ArenaLanguage.BN,
     isAdmin: Boolean,
     isPrimaryAdmin: Boolean = false,
     isModerator: Boolean = false,
@@ -97,6 +101,7 @@ fun ProfileScreen(
     onLeaderboard: () -> Unit,
     onMyMatches: () -> Unit,
     onToggleTheme: () -> Unit,
+    onSetAppLanguage: (ArenaLanguage) -> Unit = {},
     onSupportChat: () -> Unit,
     onTerms: () -> Unit,
     onOpenAdmin: () -> Unit,
@@ -110,6 +115,9 @@ fun ProfileScreen(
 
     val gameIdName = profile?.gamerTag?.ifBlank { profile.displayName }?.ifBlank { "PLAYER" } ?: "PLAYER"
     val initial = gameIdName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
+    val copyGameIdMsg = arenaStr("গেম আইডি নাম $gameIdName কপি হয়েছে!", "Game ID Name $gameIdName copied!")
+    val referralCodeVal = profile?.referralCode ?: "BA00000"
+    val copyReferralMsg = arenaStr("রেফার কোড $referralCodeVal কপি হয়েছে!", "Referral code $referralCodeVal copied!")
 
     LazyColumn(
         modifier = Modifier
@@ -237,7 +245,7 @@ fun ProfileScreen(
                                 }
                             }
                             Text(
-                                text = "UID: ${profile?.playerUid ?: "#00000"} · GAME ID NAME",
+                                text = arenaStr("গেম আইডি নাম · প্রাইভেট প্রোফাইল", "Game ID Name · Private Profile"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ArenaOrange,
                                 maxLines = 1,
@@ -266,7 +274,7 @@ fun ProfileScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Edit,
-                                    contentDescription = "প্রোফাইল এডিট",
+                                    contentDescription = arenaStr("প্রোফাইল এডিট", "Edit Profile"),
                                     tint = arenaColors.accentGold,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -287,7 +295,7 @@ fun ProfileScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "ডিপোজিট ব্যালেন্স (ম্যাচ জয়েন)",
+                                    text = arenaStr("ডিপোজিট ব্যালেন্স (ম্যাচ জয়েন)", "Deposit Balance (Match Entry)"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -303,7 +311,7 @@ fun ProfileScreen(
                                     border = BorderStroke(1.dp, arenaColors.accentGreen.copy(alpha = 0.45f)),
                                 ) {
                                     Text(
-                                        text = "উইনিং: ৳${profile?.winningBalance ?: 0L}",
+                                        text = arenaStr("উইনিং: ৳${profile?.winningBalance ?: 0L}", "Winning: ৳${profile?.winningBalance ?: 0L}"),
                                         color = arenaColors.accentGreen,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -319,7 +327,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("অ্যাড মানি", style = MaterialTheme.typography.labelLarge)
+                                Text(arenaStr("অ্যাড মানি", "Add Money"), style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -333,28 +341,28 @@ fun ProfileScreen(
                             icon = Icons.Rounded.SportsEsports,
                             tint = arenaColors.accentGold,
                             value = (profile?.matchesPlayed ?: 0L).toString(),
-                            label = "ম্যাচ",
+                            label = arenaStr("ম্যাচ", "Matches"),
                             modifier = Modifier.weight(1f),
                         )
                         ProfileStatCard(
                             icon = Icons.Rounded.EmojiEvents,
                             tint = ArenaOrange,
                             value = (profile?.matchesWon ?: 0L).toString(),
-                            label = "জয়",
+                            label = arenaStr("জয়", "Wins"),
                             modifier = Modifier.weight(1f),
                         )
                         ProfileStatCard(
                             icon = Icons.Rounded.Shield,
                             tint = arenaColors.accentTeal,
                             value = "${profile?.winRatePercent ?: 0}%",
-                            label = "উইন রেট",
+                            label = arenaStr("উইন রেট", "Win Rate"),
                             modifier = Modifier.weight(1f),
                         )
                         ProfileStatCard(
                             icon = Icons.Rounded.Paid,
                             tint = arenaColors.accentGreen,
                             value = "৳${profile?.totalEarnings ?: 0L}",
-                            label = "মোট আয়",
+                            label = arenaStr("মোট আয়", "Total Won"),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -385,7 +393,7 @@ fun ProfileScreen(
                                     Icon(Icons.Rounded.Badge, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "সাইবার প্লেয়ার আইডি কার্ড",
+                                        text = arenaStr("সাইবার প্লেয়ার আইডি কার্ড", "Cyber Player ID Card"),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = ArenaCyan,
                                     )
@@ -413,26 +421,25 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("প্লেয়ার আইডি (UID)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(arenaStr("গেম আইডি নাম", "Game ID Name"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .minimumInteractiveComponentSize()
                                         .clickable {
-                                            val uidVal = profile?.playerUid ?: "#00000"
-                                            clipboard.setText(AnnotatedString(uidVal))
-                                            onCopyToast("Player UID $uidVal কপি হয়েছে!")
+                                            clipboard.setText(AnnotatedString(gameIdName))
+                                            onCopyToast(copyGameIdMsg)
                                         }
                                         .padding(horizontal = 6.dp, vertical = 2.dp),
                                 ) {
                                     Text(
-                                        text = profile?.playerUid ?: "#00000",
+                                        text = gameIdName,
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "UID কপি করুন", tint = ArenaOrange, modifier = Modifier.size(13.dp))
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = arenaStr("গেম আইডি নাম কপি করুন", "Copy Game ID Name"), tint = ArenaOrange, modifier = Modifier.size(13.dp))
                                 }
                             }
                             Row(
@@ -440,27 +447,26 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("রেফারেল কোড", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(arenaStr("রেফারেল কোড", "Referral Code"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .minimumInteractiveComponentSize()
                                         .clickable {
-                                            val code = profile?.referralCode ?: "BA00000"
-                                            clipboard.setText(AnnotatedString(code))
-                                            onCopyToast("রেফার কোড $code কপি হয়েছে!")
+                                            clipboard.setText(AnnotatedString(referralCodeVal))
+                                            onCopyToast(copyReferralMsg)
                                         }
                                         .padding(horizontal = 6.dp, vertical = 2.dp),
                                 ) {
                                     Text(
-                                        text = profile?.referralCode ?: "BA00000",
+                                        text = referralCodeVal,
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                         fontWeight = FontWeight.Bold,
                                         color = arenaColors.accentGreen,
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "রেফার কোড কপি করুন", tint = arenaColors.accentGreen, modifier = Modifier.size(13.dp))
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = arenaStr("রেফার কোড কপি করুন", "Copy referral code"), tint = arenaColors.accentGreen, modifier = Modifier.size(13.dp))
                                 }
                             }
                             if (!profile?.freeFireUid.isNullOrBlank()) {
@@ -469,7 +475,7 @@ fun ProfileScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text("গেম UID", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(arenaStr("গেম UID", "Game UID"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(
                                         text = profile?.freeFireUid.orEmpty(),
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
@@ -483,7 +489,7 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("সাইন-ইন Gmail", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(arenaStr("সাইন-ইন Gmail", "Signed-in Gmail"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = profile?.email?.ifBlank { "Verified Google" } ?: "Verified Google",
@@ -532,13 +538,20 @@ fun ProfileScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isModerator) "মডারেটর কন্ট্রোল প্যানেল" else "অ্যাডমিন কন্ট্রোল প্যানেল",
+                                text = if (isModerator) {
+                                    arenaStr("মডারেটর কন্ট্রোল প্যানেল", "Moderator Control Panel")
+                                } else {
+                                    arenaStr("অ্যাডমিন কন্ট্রোল প্যানেল", "Admin Control Panel")
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (isModerator) ArenaCyan else ArenaOrange,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "ম্যাচ অ্যাড/পাস, ব্যালেন্স, ডিপোজিট ও উইথড্র পরিচালনা করুন",
+                                text = arenaStr(
+                                    "ম্যাচ অ্যাড/পাস, ব্যালেন্স, ডিপোজিট ও উইথড্র পরিচালনা করুন",
+                                    "Manage matches, passwords, wallets, deposits & withdrawals",
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -563,16 +576,16 @@ fun ProfileScreen(
 
         // ACCOUNT Section
         item {
-            SectionLabel("অ্যাকাউন্ট")
+            SectionLabel(arenaStr("অ্যাকাউন্ট", "ACCOUNT"))
             MenuGroupCard {
-                MenuRow(Icons.Rounded.AccountBalanceWallet, ArenaOrange, "আমার ওয়ালেট", tag = "profile_menu_my_wallet", onClick = onWalletClick)
+                MenuRow(Icons.Rounded.AccountBalanceWallet, ArenaOrange, arenaStr("আমার ওয়ালেট", "My Wallet"), tag = "profile_menu_my_wallet", onClick = onWalletClick)
                 MenuDivider()
-                MenuRow(Icons.Rounded.History, Color(0xFF3B82F6), "সকল লেনদেন হিস্ট্রি", tag = "profile_menu_all_statements", onClick = onAllStatements)
+                MenuRow(Icons.Rounded.History, Color(0xFF3B82F6), arenaStr("সকল লেনদেন হিস্ট্রি", "Transaction History"), tag = "profile_menu_all_statements", onClick = onAllStatements)
                 MenuDivider()
                 MenuRow(
                     icon = Icons.Rounded.CardGiftcard,
                     tint = arenaColors.accentGreen,
-                    label = "Refer & Invite Squad",
+                    label = arenaStr("রেফার ও স্কোয়াড ইনভাইট", "Refer & Invite Squad"),
                     badgeText = "INVITE",
                     badgeColor = arenaColors.accentGreen,
                     tag = "profile_menu_refer_earn",
@@ -583,30 +596,39 @@ fun ProfileScreen(
 
         // GAME CENTER Section
         item {
-            SectionLabel("গেম সেন্টার")
+            SectionLabel(arenaStr("গেম সেন্টার", "GAME CENTER"))
             MenuGroupCard {
                 MenuRow(
                     icon = Icons.Rounded.WorkspacePremium,
                     tint = arenaColors.accentGold,
-                    label = "লিডারবোর্ড",
-                    badgeText = "লাইভ",
+                    label = arenaStr("লিডারবোর্ড", "Leaderboard"),
+                    badgeText = arenaStr("লাইভ", "LIVE"),
                     badgeColor = arenaColors.accentGreen,
                     tag = "profile_menu_leaderboard",
                     onClick = onLeaderboard,
                 )
                 MenuDivider()
-                MenuRow(Icons.Rounded.SportsEsports, Color(0xFF6366F1), "আমার জয়েন করা ম্যাচ", tag = "profile_menu_my_joined_matches", onClick = onMyMatches)
+                MenuRow(Icons.Rounded.SportsEsports, Color(0xFF6366F1), arenaStr("আমার জয়েন করা ম্যাচ", "My Joined Matches"), tag = "profile_menu_my_joined_matches", onClick = onMyMatches)
             }
         }
 
-        // MORE Section
+        // SETTINGS & MORE Section (Language toggle strictly lives here inside Profile Settings)
         item {
-            SectionLabel("আরও অপশন")
+            SectionLabel(arenaStr("সেটিংস ও আরও অপশন", "SETTINGS & MORE"))
             MenuGroupCard {
+                LanguageMenuRow(
+                    selectedLanguage = appLanguage,
+                    onSelectLanguage = onSetAppLanguage,
+                )
+                MenuDivider()
                 MenuRow(
                     icon = if (isDarkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
                     tint = arenaColors.accentGold,
-                    label = if (isDarkTheme) "থিম মোড (ডার্ক)" else "থিম মোড (লাইট)",
+                    label = if (isDarkTheme) {
+                        arenaStr("থিম মোড (ডার্ক)", "Theme Mode (Dark)")
+                    } else {
+                        arenaStr("থিম মোড (লাইট)", "Theme Mode (Light)")
+                    },
                     tag = "profile_menu_theme_mode",
                     onClick = onToggleTheme,
                 )
@@ -614,19 +636,19 @@ fun ProfileScreen(
                 MenuRow(
                     icon = Icons.Rounded.ChatBubbleOutline,
                     tint = ArenaOrange,
-                    label = "অ্যাডমিন সাপোর্ট চ্যাট",
-                    badgeText = "২৪/৭ লাইভ",
+                    label = arenaStr("অ্যাডমিন সাপোর্ট চ্যাট", "Admin Support Chat"),
+                    badgeText = arenaStr("২৪/৭ লাইভ", "24/7 LIVE"),
                     badgeColor = arenaColors.accentGreen,
                     tag = "profile_menu_admin_support_chat",
                     onClick = onSupportChat,
                 )
                 MenuDivider()
-                MenuRow(Icons.Rounded.Description, Color(0xFF94A3B8), "শর্তাবলী ও নিয়মকানুন", tag = "profile_menu_terms", onClick = onTerms)
+                MenuRow(Icons.Rounded.Description, Color(0xFF94A3B8), arenaStr("শর্তাবলী ও নিয়মকানুন", "Terms & Rules"), tag = "profile_menu_terms", onClick = onTerms)
                 MenuDivider()
                 MenuRow(
                     icon = Icons.AutoMirrored.Rounded.Logout,
                     tint = arenaColors.accentRed,
-                    label = "লগ আউট",
+                    label = arenaStr("লগ আউট", "Log Out"),
                     labelColor = arenaColors.accentRed,
                     tag = "profile_menu_log_out",
                     onClick = onLogout,
@@ -776,6 +798,91 @@ private fun MenuRow(
 }
 
 @Composable
+private fun LanguageMenuRow(
+    selectedLanguage: ArenaLanguage,
+    onSelectLanguage: (ArenaLanguage) -> Unit,
+) {
+    val arenaColors = LocalArenaColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("profile_menu_language_mode"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(ArenaCyan.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Language, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = arenaStr("ভাষা / Language", "Language / ভাষা"),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = arenaStr(
+                    "বাংলা ও ইংলিশ ইন্টারফেস বেছে নিন",
+                    "Rules & admin notices stay in Bangla",
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val isBn = selectedLanguage == ArenaLanguage.BN
+            Surface(
+                onClick = { onSelectLanguage(ArenaLanguage.BN) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (isBn) ArenaCyan.copy(alpha = 0.22f) else MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.2.dp, if (isBn) ArenaCyan else arenaColors.cardBorder),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("lang_chip_bn"),
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "বাংলা",
+                        color = if (isBn) ArenaCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    )
+                }
+            }
+            val isEn = selectedLanguage == ArenaLanguage.EN
+            Surface(
+                onClick = { onSelectLanguage(ArenaLanguage.EN) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (isEn) ArenaCyan.copy(alpha = 0.22f) else MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.2.dp, if (isEn) ArenaCyan else arenaColors.cardBorder),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("lang_chip_en"),
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "EN",
+                        color = if (isEn) ArenaCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EditProfileDialog(
     profile: UserProfile,
     isBusy: Boolean,
@@ -794,29 +901,32 @@ private fun EditProfileDialog(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Game ID Name সেট করুন", style = MaterialTheme.typography.titleLarge)
+                Text(arenaStr("Game ID Name সেট করুন", "Set Game ID Name"), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "এই নামটি আপনার প্রোফাইল ও সব ম্যাচ জয়েনে ব্যবহৃত হবে।",
+                    text = arenaStr(
+                        "এই নামটি আপনার প্রোফাইল ও সব ম্যাচ জয়েনে ব্যবহৃত হবে।",
+                        "This name is displayed on your profile and used across match entries.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = gamerTag,
                     onValueChange = { gamerTag = it.take(30) },
-                    label = { Text("Game ID Name (গেম আইডি নাম)") },
+                    label = { Text(arenaStr("Game ID Name (গেম আইডি নাম)", "Game ID Name")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("edit_profile_gamer_tag"),
                 )
                 OutlinedTextField(
                     value = freeFireUid,
                     onValueChange = { freeFireUid = it.take(24) },
-                    label = { Text("Free Fire / Game UID (ঐচ্ছিক)") },
+                    label = { Text(arenaStr("Free Fire / Game UID (ঐচ্ছিক)", "Free Fire / Game UID (Optional)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("edit_profile_ff_uid"),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(48.dp)) {
-                        Text("বাতিল")
+                        Text(arenaStr("বাতিল", "Cancel"))
                     }
                     Button(
                         onClick = {
@@ -828,7 +938,9 @@ private fun EditProfileDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                         modifier = Modifier.weight(1f).height(48.dp).testTag("edit_profile_save"),
                     ) {
-                        Text(if (isBusy) "সেভ হচ্ছে..." else "সেভ করুন")
+                        Text(
+                            if (isBusy) arenaStr("সেভ হচ্ছে...", "Saving...") else arenaStr("সেভ করুন", "Save")
+                        )
                     }
                 }
             }

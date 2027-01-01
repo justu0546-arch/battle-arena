@@ -19,9 +19,14 @@ class ThemePreferences(private val context: Context) {
     private val keyNotifEnabled = booleanPreferencesKey("notif_enabled_local")
     private val keyNotifBaselineUid = stringPreferencesKey("notif_baseline_uid")
     private val keySeenNotifIds = stringSetPreferencesKey("seen_notif_ids")
+    private val keyAppLanguage = stringPreferencesKey("app_language")
 
     val isDarkTheme: Flow<Boolean> = context.arenaDataStore.data.map { prefs ->
         prefs[keyDarkTheme] ?: true
+    }
+
+    val appLanguage: Flow<ArenaLanguage> = context.arenaDataStore.data.map { prefs ->
+        ArenaLanguage.fromCode(prefs[keyAppLanguage])
     }
 
     val notifPromptShown: Flow<Boolean> = context.arenaDataStore.data.map { prefs ->
@@ -34,6 +39,10 @@ class ThemePreferences(private val context: Context) {
 
     suspend fun setDarkTheme(enabled: Boolean) {
         context.arenaDataStore.edit { it[keyDarkTheme] = enabled }
+    }
+
+    suspend fun setAppLanguage(language: ArenaLanguage) {
+        context.arenaDataStore.edit { it[keyAppLanguage] = language.code }
     }
 
     suspend fun markNotifPromptShown() {

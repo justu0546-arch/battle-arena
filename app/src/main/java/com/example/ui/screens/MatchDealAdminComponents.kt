@@ -99,13 +99,13 @@ fun AdminMatchDealsTab(
     val reviewCount = remember(matchDeals) { matchDeals.count { it.parsedStatus == MatchDealStatus.ADMIN_REVIEW } }
     val scheduledCount = remember(matchDeals) { matchDeals.count { it.parsedStatus == MatchDealStatus.SCHEDULED } }
     val negotiatingCount = remember(matchDeals) { matchDeals.count { it.parsedStatus == MatchDealStatus.NEGOTIATING } }
-    val openCount = remember(matchDeals) { matchDeals.count { it.parsedStatus == MatchDealStatus.OPEN } }
+    val inviteCount = remember(matchDeals) { matchDeals.count { it.parsedStatus == MatchDealStatus.PENDING_INVITE } }
     val filtered = remember(matchDeals, filter) {
         when (filter) {
             "ADMIN_REVIEW" -> matchDeals.filter { it.parsedStatus == MatchDealStatus.ADMIN_REVIEW }
             "SCHEDULED" -> matchDeals.filter { it.parsedStatus == MatchDealStatus.SCHEDULED }
             "NEGOTIATING" -> matchDeals.filter { it.parsedStatus == MatchDealStatus.NEGOTIATING }
-            "OPEN" -> matchDeals.filter { it.parsedStatus == MatchDealStatus.OPEN }
+            "PENDING_INVITE" -> matchDeals.filter { it.parsedStatus == MatchDealStatus.PENDING_INVITE }
             else -> matchDeals
         }
     }
@@ -121,8 +121,8 @@ fun AdminMatchDealsTab(
             listOf(
                 "ADMIN_REVIEW" to "রিভিউ ($reviewCount)",
                 "SCHEDULED" to "রুম ফিক্সড ($scheduledCount)",
-                "NEGOTIATING" to "কাস্টমাইজ ($negotiatingCount)",
-                "OPEN" to "ওপেন ($openCount)",
+                "NEGOTIATING" to "প্রাইভেট রুম ($negotiatingCount)",
+                "PENDING_INVITE" to "ইনভাইট ($inviteCount)",
                 "ALL" to "সব (${matchDeals.size})",
             ).forEach { (key, label) ->
                 val active = filter == key
@@ -163,8 +163,8 @@ fun AdminMatchDealsTab(
                     val statusColor = when (status) {
                         MatchDealStatus.ADMIN_REVIEW -> ArenaGold
                         MatchDealStatus.SCHEDULED -> ArenaGreen
-                        MatchDealStatus.NEGOTIATING -> ArenaOrange
-                        MatchDealStatus.OPEN -> ArenaCyan
+                        MatchDealStatus.NEGOTIATING -> ArenaCyan
+                        MatchDealStatus.PENDING_INVITE -> ArenaOrange
                         else -> ArenaRed
                     }
                     val pricing = deal.pricing
@@ -469,7 +469,7 @@ private fun AdminApproveDealDialog(
 ) {
     val isDark = LocalArenaColors.current.isDark
     val pricing = deal.pricing
-    // Auto-fills exact tier prize: <=70 -> 80%, 71..400 -> 70%, >400 -> 60%
+    // Auto-fills exact tier prize: <=70 -> 80%, >70 -> 75%
     var prizeText by remember(deal.id) { mutableStateOf(deal.effectiveWinningPrize.toString()) }
     var roomId by remember(deal.id, initialRoomId) { mutableStateOf(initialRoomId) }
     var roomPass by remember(deal.id, initialRoomPass) { mutableStateOf(initialRoomPass) }
@@ -886,6 +886,38 @@ fun ProofMatchPlayersPublishDialog(
                         Text("পাবলিশ (${readyInputs.size} · ৳$totalToPay)", fontWeight = FontWeight.ExtraBold)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PricingBreakdownCard(pricing: MatchDealPricing) {
+    val isDark = LocalArenaColors.current.isDark
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (isDark) Color(0xFF071327) else MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.28f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("এন্ট্রি (প্রতিজন)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("৳${pricing.entryFee}", fontWeight = FontWeight.Bold, color = ArenaCyan, style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("মোট প্রাইজ পুল", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("৳${pricing.totalPot}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily))
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("উইনিং (${pricing.adminPercent}% ফি)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("৳${pricing.winnerPrize}", fontWeight = FontWeight.ExtraBold, color = ArenaGreen, style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFamily))
             }
         }
     }

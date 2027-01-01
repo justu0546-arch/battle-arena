@@ -194,7 +194,7 @@ fun VideoReportScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "সর্বোচ্চ ১৫ সেকেন্ডের ভিডিও ক্লিপ",
+                        text = "সর্বোচ্চ ১৫ সেকেন্ড · ২০ MB পর্যন্ত (বড় ভিডিও অটো-কাট)",
                         style = MaterialTheme.typography.labelSmall,
                         color = ArenaGold,
                     )
@@ -230,7 +230,7 @@ fun VideoReportScreen(
                     ) {
                         Icon(Icons.Rounded.Schedule, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(20.dp))
                         Text(
-                            text = "অভিযোগের ভিডিওটি সর্বোচ্চ ১৫ সেকেন্ড (৫.৫ MB) হতে হবে। অ্যাডমিন আপনার রিপোর্ট যাচাই করে উপযুক্ত ব্যবস্থা নেবেন।",
+                            text = "অভিযোগের ভিডিওটি সর্বোচ্চ ১৫ সেকেন্ড ও ২০ MB হতে পারবে। ১৫ সেকেন্ডের বেশি হলে অটো-কাট হয়ে প্রথম ১৫ সেকেন্ড নেওয়া হবে।",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -333,7 +333,7 @@ fun VideoReportScreen(
                                 when {
                                     isInspecting -> {
                                         CircularProgressIndicator(color = ArenaCyan, modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
-                                        Text("ভিডিও যাচাই করা হচ্ছে...", style = MaterialTheme.typography.bodySmall, color = ArenaCyan)
+                                        Text("ভিডিও যাচাই ও ১৫ সেকেন্ডে প্রসেস করা হচ্ছে...", style = MaterialTheme.typography.bodySmall, color = ArenaCyan)
                                     }
                                     preparedVideo != null -> {
                                         val prep = preparedVideo!!
@@ -364,6 +364,21 @@ fun VideoReportScreen(
                                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
+                                                if (prep.wasAutoTrimmed) {
+                                                    val origSec = String.format("%.1f", prep.originalDurationMs / 1000f)
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = ArenaGold.copy(alpha = 0.16f),
+                                                        border = BorderStroke(0.75.dp, ArenaGold.copy(alpha = 0.55f)),
+                                                    ) {
+                                                        Text(
+                                                            text = "অটো-কাট ১৫ সেকেন্ড (মূল ভিডিও: ${origSec}s)",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                                            color = ArenaGold,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                }
                                             }
                                             IconButton(onClick = { preparedVideo = null }) {
                                                 Icon(Icons.Rounded.Close, contentDescription = "সরান", tint = ArenaRed)
@@ -373,12 +388,12 @@ fun VideoReportScreen(
                                     else -> {
                                         Icon(Icons.Rounded.UploadFile, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(32.dp))
                                         Text(
-                                            text = "ভিডিও বেছে নিন (সর্বোচ্চ ১৫ সেকেন্ড)",
+                                            text = "ভিডিও বেছে নিন (সর্বোচ্চ ১৫ সেকেন্ড · ২০ MB)",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                             color = ArenaCyan,
                                         )
                                         Text(
-                                            text = "MP4 ক্লিপ · সর্বোচ্চ ৫.৫ MB · গ্যালারি থেকে সরাসরি সিলেক্ট",
+                                            text = "MP4 ক্লিপ · ১৫ সেকেন্ডের বেশি হলে অটো-কাট হবে",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )

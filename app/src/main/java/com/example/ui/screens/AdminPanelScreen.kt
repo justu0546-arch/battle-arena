@@ -169,6 +169,7 @@ fun AdminPanelScreen(
     paymentConfig: PaymentConfig,
     modePresets: Map<String, ModePrizePreset> = emptyMap(),
     adminMatchParticipants: List<MatchParticipant> = emptyList(),
+    adminMatchParticipantsLoading: Boolean = false,
     matchProofs: List<com.example.data.model.MatchProof> = emptyList(),
     matchDeals: List<com.example.data.model.MatchDeal> = emptyList(),
     dealCredentialsMap: Map<String, com.example.data.model.MatchDealRoomCredentials> = emptyMap(),
@@ -227,6 +228,7 @@ fun AdminPanelScreen(
     onDeleteTournament: (Tournament, () -> Unit) -> Unit = { _, _ -> },
     onRefundPlayer: (Tournament, MatchParticipant, () -> Unit) -> Unit = { _, _, _ -> },
     onPaySingleParticipant: (Tournament, MatchParticipant, Long, Long?, Int, Long, List<SquadMemberResult>, () -> Unit) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    onAwardTournamentWinnerDirect: (Tournament, UserProfile, Long, Long, () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onMarkMatchCompleted: (Tournament, List<MatchParticipant>, () -> Unit) -> Unit = { _, _, _ -> },
     onSettleMatchResults: (Tournament, List<PlayerSettlementInput>, () -> Unit) -> Unit = { _, _, _ -> },
     onSavePaymentConfig: (
@@ -395,8 +397,10 @@ fun AdminPanelScreen(
             )
             1 -> AdminMatchesTab(
                 tournaments = tournaments,
+                allUsers = allUsers,
                 modePresets = modePresets,
                 adminMatchParticipants = adminMatchParticipants,
+                adminMatchParticipantsLoading = adminMatchParticipantsLoading,
                 isBusy = isBusy,
                 onSelectMatchForAdmin = onSelectMatchForAdmin,
                 onSaveModePreset = onSaveModePreset,
@@ -406,6 +410,7 @@ fun AdminPanelScreen(
                 onDeleteTournament = onDeleteTournament,
                 onRefundPlayer = onRefundPlayer,
                 onPaySingleParticipant = onPaySingleParticipant,
+                onAwardTournamentWinnerDirect = onAwardTournamentWinnerDirect,
                 onMarkMatchCompleted = onMarkMatchCompleted,
                 onSettleMatchResults = onSettleMatchResults,
             )
@@ -1116,8 +1121,10 @@ private fun DailyLedgerRowCard(
 @Composable
 private fun AdminMatchesTab(
     tournaments: List<Tournament>,
+    allUsers: List<UserProfile>,
     modePresets: Map<String, ModePrizePreset>,
     adminMatchParticipants: List<MatchParticipant>,
+    adminMatchParticipantsLoading: Boolean,
     isBusy: Boolean,
     onSelectMatchForAdmin: (String?) -> Unit,
     onSaveModePreset: (ModePrizePreset, () -> Unit) -> Unit,
@@ -1127,6 +1134,7 @@ private fun AdminMatchesTab(
     onDeleteTournament: (Tournament, () -> Unit) -> Unit,
     onRefundPlayer: (Tournament, MatchParticipant, () -> Unit) -> Unit,
     onPaySingleParticipant: (Tournament, MatchParticipant, Long, Long?, Int, Long, List<SquadMemberResult>, () -> Unit) -> Unit,
+    onAwardTournamentWinnerDirect: (Tournament, UserProfile, Long, Long, () -> Unit) -> Unit,
     onMarkMatchCompleted: (Tournament, List<MatchParticipant>, () -> Unit) -> Unit,
     onSettleMatchResults: (Tournament, List<PlayerSettlementInput>, () -> Unit) -> Unit,
 ) {
@@ -1306,11 +1314,11 @@ private fun AdminMatchesTab(
                                     onClick = { editMatch = t },
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(horizontal = 6.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("admin_room_pass_${t.matchCode}"),
                                 ) {
                                     Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("রুম", maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                    Text("পাসওয়ার্ড দিন", maxLines = 1, style = MaterialTheme.typography.labelSmall)
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -1340,7 +1348,7 @@ private fun AdminMatchesTab(
                                     Icon(Icons.Rounded.EmojiEvents, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(
-                                        text = if (t.parsedStatus == TournamentStatus.COMPLETED) "রেজাল্ট" else "রেজাল্ট ও পে",
+                                        text = if (t.parsedStatus == TournamentStatus.COMPLETED) "রেজাল্ট" else "উইনিং দিন",
                                         maxLines = 1,
                                         style = MaterialTheme.typography.labelSmall,
                                     )
@@ -1489,9 +1497,18 @@ private fun AdminMatchesTab(
         AdminBulkSettlementDialog(
             tournament = liveMatch,
             participants = adminMatchParticipants,
+            allUsers = allUsers,
+            isLoadingParticipants = adminMatchParticipantsLoading,
             isBusy = isBusy,
             onPaySingle = { p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, onPaid ->
                 onPaySingleParticipant(liveMatch, p, kills, killBonusOverride, rankPos, rankPrize, memberSettlements, onPaid)
+            },
+            onAwardDirectWinner = { winner, prizeAmt, kills, onPaid ->
+                onAwardTournamentWinnerDirect(liveMatch, winner, prizeAmt, kills) {
+                    onPaid()
+                    settleMatch = null
+                    onSelectMatchForAdmin(null)
+                }
             },
             onMarkCompleted = {
                 onMarkMatchCompleted(liveMatch, adminMatchParticipants) {

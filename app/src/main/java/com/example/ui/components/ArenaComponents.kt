@@ -122,6 +122,9 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.example.data.ArenaCatalog
+import com.example.data.LocalArenaLanguage
+import com.example.data.arenaStr
+import com.example.data.localizedLabel
 import com.example.data.model.ArenaNotification
 import com.example.data.model.BottomNavTab
 import com.example.data.model.PaymentChannel
@@ -152,15 +155,51 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-fun Modifier.arenaCyberBackdrop(isDark: Boolean): Modifier = background(
-    Brush.verticalGradient(
+fun Modifier.arenaCyberBackdrop(isDark: Boolean): Modifier = this.drawWithCache {
+    val w = size.width
+    val h = size.height
+    val baseGradient = Brush.verticalGradient(
         if (isDark) {
             listOf(ArenaCyberTop, ArenaCyberMid, ArenaCyberBottom)
         } else {
-            listOf(Color(0xFFE6F0FF), Color(0xFFF3F8FF), Color(0xFFEDF4FF))
+            listOf(Color(0xFFE7F0FF), Color(0xFFF3F8FF), Color(0xFFECF4FF))
         }
     )
-)
+    val topNeonAura = Brush.radialGradient(
+        colors = listOf(
+            ArenaCyan.copy(alpha = if (isDark) 0.14f else 0.08f),
+            Color.Transparent,
+        ),
+        center = Offset(w * 0.12f, h * 0.08f),
+        radius = (w * 0.82f).coerceAtLeast(1f),
+    )
+    val bottomNeonAura = Brush.radialGradient(
+        colors = listOf(
+            (if (isDark) ArenaOrange else ArenaElectricBlue).copy(alpha = if (isDark) 0.10f else 0.06f),
+            Color.Transparent,
+        ),
+        center = Offset(w * 0.92f, h * 0.86f),
+        radius = (w * 0.78f).coerceAtLeast(1f),
+    )
+    val gridColor = if (isDark) Color(0x1400E5FF) else Color(0x0D1D4ED8)
+    val gridStep = 40.dp.toPx().coerceAtLeast(24f)
+    val gridStroke = 0.75.dp.toPx()
+    onDrawBehind {
+        drawRect(brush = baseGradient)
+        drawRect(brush = topNeonAura)
+        drawRect(brush = bottomNeonAura)
+        var x = gridStep
+        while (x < w) {
+            drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = gridStroke)
+            x += gridStep
+        }
+        var y = gridStep
+        while (y < h) {
+            drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = gridStroke)
+            y += gridStep
+        }
+    }
+}
 
 @Composable
 fun ArenaLocalImage(
@@ -168,7 +207,7 @@ fun ArenaLocalImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
-    decodeSizePx: Int = 480,
+    decodeSizePx: Int = 640,
 ) {
     val context = LocalContext.current
     val placeholderPainter = remember { ColorPainter(Color(0xFF0A1734)) }
@@ -443,15 +482,15 @@ fun ArenaNotificationCrest(
     val (effectiveScale, sweepAngle) = if (animated) {
         val transition = rememberInfiniteTransition(label = "notifCrest")
         val haloScale by transition.animateFloat(
-            initialValue = 0.96f,
-            targetValue = 1.05f,
-            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            initialValue = 0.97f,
+            targetValue = 1.04f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "notifHaloScale",
         )
         val angle by transition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+            animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
             label = "notifSweep",
         )
         haloScale to angle
@@ -468,6 +507,7 @@ fun ArenaNotificationCrest(
                 scaleY = effectiveScale
             },
     ) {
+        // Static shield + aura layer (zero per-frame drawWithCache invalidation)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -485,8 +525,6 @@ fun ArenaNotificationCrest(
                         center = Offset(cx, cy),
                         radius = w * 0.54f,
                     )
-                    val ringBrush = Brush.sweepGradient(listOf(ArenaOrange, ArenaGold, ArenaCyan, ArenaOrange))
-                    val ringStroke = Stroke(width = (w * 0.055f).coerceAtLeast(2.2.dp.toPx()), cap = StrokeCap.Round)
                     val shieldPath = Path().apply {
                         moveTo(cx, h * 0.14f)
                         lineTo(w * 0.82f, h * 0.28f)
@@ -504,15 +542,6 @@ fun ArenaNotificationCrest(
                     val arcSize = androidx.compose.ui.geometry.Size(w * 0.52f, h * 0.52f)
                     onDrawBehind {
                         drawCircle(brush = haloBrush, radius = w * 0.54f)
-                        drawArc(
-                            brush = ringBrush,
-                            startAngle = sweepAngle,
-                            sweepAngle = 285f,
-                            useCenter = false,
-                            style = ringStroke,
-                            topLeft = Offset(w * 0.06f, h * 0.06f),
-                            size = androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.88f),
-                        )
                         drawPath(path = shieldPath, brush = shieldFill)
                         drawPath(path = shieldPath, brush = shieldBorder, style = shieldStroke)
                         drawArc(
@@ -532,6 +561,31 @@ fun ArenaNotificationCrest(
                             style = arcStroke,
                             topLeft = arcTopLeft,
                             size = arcSize,
+                        )
+                    }
+                },
+        )
+        // Outer sweep ring rotated strictly on GPU via graphicsLayer (zero Brush/Path reallocation)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = sweepAngle }
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val ringBrush = Brush.sweepGradient(listOf(ArenaOrange, ArenaGold, ArenaCyan, ArenaOrange))
+                    val ringStroke = Stroke(width = (w * 0.055f).coerceAtLeast(2.2.dp.toPx()), cap = StrokeCap.Round)
+                    val ringTopLeft = Offset(w * 0.06f, h * 0.06f)
+                    val ringSize = androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.88f)
+                    onDrawBehind {
+                        drawArc(
+                            brush = ringBrush,
+                            startAngle = 0f,
+                            sweepAngle = 285f,
+                            useCenter = false,
+                            style = ringStroke,
+                            topLeft = ringTopLeft,
+                            size = ringSize,
                         )
                     }
                 },
@@ -701,7 +755,7 @@ fun ArenaSubTopBar(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "পিছনে যান",
+                    contentDescription = arenaStr("পিছনে যান", "Go back"),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
@@ -743,22 +797,12 @@ fun WalletBalancePill(
         animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
         label = "pillPopScale",
     )
-    val transition = rememberInfiniteTransition(label = "walletPillClassic")
-    val sheenOffset by transition.animateFloat(
-        initialValue = -1.2f,
-        targetValue = 1.8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "walletPillSheen",
-    )
     val classicBorder = remember {
         Brush.linearGradient(
             colors = listOf(
-                ArenaGold.copy(alpha = 0.85f),
-                Color(0xFF10B981).copy(alpha = 0.80f),
-                ArenaCyan.copy(alpha = 0.65f),
+                ArenaGold.copy(alpha = 0.90f),
+                Color(0xFF10B981).copy(alpha = 0.85f),
+                ArenaCyan.copy(alpha = 0.78f),
             ),
         )
     }
@@ -767,7 +811,7 @@ fun WalletBalancePill(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.25.dp, classicBorder),
+        border = BorderStroke(1.3.dp, classicBorder),
         modifier = modifier
             .height(48.dp)
             .graphicsLayer {
@@ -780,21 +824,17 @@ fun WalletBalancePill(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer {
-                        translationX = sheenOffset * size.width
-                    }
                     .drawWithCache {
-                        val sheenBrush = Brush.linearGradient(
+                        val glassSheen = Brush.linearGradient(
                             colors = listOf(
-                                Color.Transparent,
-                                ArenaGold.copy(alpha = 0.16f),
-                                Color.White.copy(alpha = 0.10f),
-                                Color.Transparent,
+                                ArenaCyan.copy(alpha = 0.08f),
+                                Color.White.copy(alpha = 0.06f),
+                                ArenaGold.copy(alpha = 0.09f),
                             ),
                             start = Offset(0f, 0f),
-                            end = Offset(size.width * 0.45f, size.height),
+                            end = Offset(size.width, size.height),
                         )
-                        onDrawBehind { drawRect(brush = sheenBrush) }
+                        onDrawBehind { drawRect(brush = glassSheen) }
                     },
             )
             Row(
@@ -803,7 +843,7 @@ fun WalletBalancePill(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.AccountBalanceWallet,
-                    contentDescription = "ওয়ালেট ব্যালেন্স",
+                    contentDescription = arenaStr("ওয়ালেট ব্যালেন্স", "Wallet balance"),
                     tint = ArenaGold,
                     modifier = Modifier.size(16.dp),
                 )
@@ -828,7 +868,7 @@ fun WalletBalancePill(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "টাকা যোগ করুন",
+                        contentDescription = arenaStr("টাকা যোগ করুন", "Add money"),
                         tint = Color.White,
                         modifier = Modifier.size(14.dp),
                     )
@@ -846,20 +886,21 @@ fun ArenaBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val arenaColors = LocalArenaColors.current
+    val navBorder = remember(arenaColors.cardBorder) {
+        Brush.horizontalGradient(
+            listOf(
+                arenaColors.cardBorder.copy(alpha = 0.85f),
+                ArenaCyan.copy(alpha = 0.72f),
+                ArenaOrange.copy(alpha = 0.52f),
+                arenaColors.cardBorder.copy(alpha = 0.85f),
+            )
+        )
+    }
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (arenaColors.isDark) 0.96f else 0.98f),
         tonalElevation = 10.dp,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        border = BorderStroke(
-            1.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    arenaColors.cardBorder.copy(alpha = 0.85f),
-                    ArenaCyan.copy(alpha = 0.55f),
-                    arenaColors.cardBorder.copy(alpha = 0.85f),
-                )
-            ),
-        ),
+        border = BorderStroke(1.1.dp, navBorder),
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars),
@@ -871,8 +912,10 @@ fun ArenaBottomBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val lang = LocalArenaLanguage.current
             BottomNavTab.entries.forEach { tab ->
                 val isSelected = tab == selectedTab
+                val tabLabel = tab.localizedLabel(lang)
                 val indicatorWidth by animateDpAsState(
                     targetValue = if (isSelected) 30.dp else 0.dp,
                     animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
@@ -914,14 +957,14 @@ fun ArenaBottomBar(
                     ) {
                         Icon(
                             imageVector = icon,
-                            contentDescription = tab.label,
+                            contentDescription = tabLabel,
                             tint = if (isSelected) ArenaOrange else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp),
                         )
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = tab.label,
+                        text = tabLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = if (isSelected) ArenaOrange else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -957,7 +1000,7 @@ fun FloatingSupportBadge(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.HeadsetMic,
-                    contentDescription = "২৪/৭ লাইভ সাপোর্ট",
+                    contentDescription = arenaStr("২৪/৭ লাইভ সাপোর্ট", "24/7 Live Support"),
                     tint = Color.White,
                     modifier = Modifier.size(26.dp),
                 )
@@ -977,7 +1020,7 @@ fun FloatingSupportBadge(
             border = BorderStroke(1.dp, ArenaCyan),
         ) {
             Text(
-                text = "২৪/৭ সাপোর্ট",
+                text = arenaStr("২৪/৭ সাপোর্ট", "24/7 Support"),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                 color = ArenaCyan,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -991,19 +1034,23 @@ fun LivePulseDot(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val alpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(tween(750), RepeatMode.Reverse),
-        label = "pulseAlpha",
-    )
     Box(
         modifier = modifier
-            .size(8.dp)
-            .graphicsLayer { this.alpha = alpha }
-            .clip(CircleShape)
-            .background(color),
+            .size(9.dp)
+            .drawWithCache {
+                val r = size.minDimension / 2f
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val haloBrush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = 0.45f), Color.Transparent),
+                    center = center,
+                    radius = r * 1.45f,
+                )
+                onDrawBehind {
+                    drawCircle(brush = haloBrush, radius = r * 1.45f, center = center)
+                    drawCircle(color = color, radius = r * 0.72f, center = center)
+                    drawCircle(color = Color.White.copy(alpha = 0.7f), radius = r * 0.28f, center = center)
+                }
+            },
     )
 }
 
@@ -1134,7 +1181,7 @@ fun NotificationPromptDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "বন্ধ করুন",
+                            contentDescription = arenaStr("বন্ধ করুন", "Close"),
                             tint = Color(0xFF9BB4D8),
                         )
                     }
@@ -1155,14 +1202,17 @@ fun NotificationPromptDialog(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "ম্যাচ নোটিফিকেশন চালু করুন",
+                    text = arenaStr("ম্যাচ নোটিফিকেশন চালু করুন", "Enable Match Notifications"),
                     color = Color.White,
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "জয়েন করা ম্যাচের Room ID ও Password পাবলিশ হওয়ার সাথে সাথে নোটিফিকেশন পান!",
+                    text = arenaStr(
+                        "জয়েন করা ম্যাচের Room ID ও Password পাবলিশ হওয়ার সাথে সাথে নোটিফিকেশন পান!",
+                        "Get instant alerts as soon as Room ID & Password publish for your joined matches!",
+                    ),
                     color = Color(0xFFCBD5E1),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
@@ -1175,9 +1225,9 @@ fun NotificationPromptDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NotifBenefitRow(Icons.Rounded.Key, ArenaCyan, ArenaCyan.copy(alpha = 0.16f), "রুম আইডি ও পাসওয়ার্ড অটো-অ্যালার্ট")
-                        NotifBenefitRow(Icons.Rounded.EmojiEvents, ArenaGold, ArenaGold.copy(alpha = 0.16f), "ম্যাচ উইনিং ও পেআউট নোটিফিকেশন")
-                        NotifBenefitRow(Icons.Rounded.Shield, arenaColors.accentGreen, arenaColors.accentGreen.copy(alpha = 0.16f), "অফিশিয়াল টুর্নামেন্ট ও ডিপোজিট আপডেট")
+                        NotifBenefitRow(Icons.Rounded.Key, ArenaCyan, ArenaCyan.copy(alpha = 0.16f), arenaStr("রুম আইডি ও পাসওয়ার্ড অটো-অ্যালার্ট", "Room ID & Password Auto-Alerts"))
+                        NotifBenefitRow(Icons.Rounded.EmojiEvents, ArenaGold, ArenaGold.copy(alpha = 0.16f), arenaStr("ম্যাচ উইনিং ও পেআউট নোটিফিকেশন", "Match Winning & Payout Notifications"))
+                        NotifBenefitRow(Icons.Rounded.Shield, arenaColors.accentGreen, arenaColors.accentGreen.copy(alpha = 0.16f), arenaStr("অফিশিয়াল টুর্নামেন্ট ও ডিপোজিট আপডেট", "Official Tournament & Deposit Updates"))
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -1192,7 +1242,7 @@ fun NotificationPromptDialog(
                 ) {
                     Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("নোটিফিকেশন চালু করুন", style = MaterialTheme.typography.labelLarge)
+                    Text(arenaStr("নোটিফিকেশন চালু করুন", "Enable Notifications"), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -1247,13 +1297,13 @@ fun NotificationsInboxDialog(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "জয়েন করা রুম আইডি ও অফিশিয়াল ঘোষণা",
+                            text = arenaStr("জয়েন করা রুম আইডি ও অফিশিয়াল ঘোষণা", "Joined Room IDs & Official Notices"),
                             style = MaterialTheme.typography.labelSmall,
                             color = ArenaCyan,
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.testTag("notif_inbox_close")) {
-                        Icon(Icons.Rounded.Close, contentDescription = "নোটিফিকেশন বন্ধ করুন")
+                        Icon(Icons.Rounded.Close, contentDescription = arenaStr("নোটিফিকেশন বন্ধ করুন", "Close notifications"))
                     }
                 }
                 HorizontalDivider(color = arenaColors.cardBorder)
@@ -1272,9 +1322,12 @@ fun NotificationsInboxDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("পুশ অ্যালার্ট বন্ধ আছে", style = MaterialTheme.typography.titleSmall, color = ArenaOrange)
+                                Text(arenaStr("পুশ অ্যালার্ট বন্ধ আছে", "Push Alerts Disabled"), style = MaterialTheme.typography.titleSmall, color = ArenaOrange)
                                 Text(
-                                    "ম্যাচ শুরুর ৫ মিনিট আগে রুম আইডি পেতে নোটিফিকেশন চালু করুন।",
+                                    arenaStr(
+                                        "ম্যাচ শুরুর ৫ মিনিট আগে রুম আইডি পেতে নোটিফিকেশন চালু করুন।",
+                                        "Enable notifications to receive Room IDs 5 minutes before match start.",
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1286,7 +1339,7 @@ fun NotificationsInboxDialog(
                                 colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                                 modifier = Modifier.height(48.dp),
                             ) {
-                                Text("চালু করুন", style = MaterialTheme.typography.labelSmall)
+                                Text(arenaStr("চালু করুন", "Enable"), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -1301,9 +1354,12 @@ fun NotificationsInboxDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(Icons.Rounded.NotificationsNone, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(44.dp))
-                        Text("এখনো কোনো নোটিফিকেশন নেই", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(arenaStr("এখনো কোনো নোটিফিকেশন নেই", "No Notifications Yet"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = "অ্যাডমিন ঘোষণা ও জয়েন করা ম্যাচের রুম আইডি রিয়েল-টাইমে এখানে দেখা যাবে।",
+                            text = arenaStr(
+                                "অ্যাডমিন ঘোষণা ও জয়েন করা ম্যাচের রুম আইডি রিয়েল-টাইমে এখানে দেখা যাবে।",
+                                "Admin notices and Room IDs for your joined matches will appear here in real time.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -1388,8 +1444,9 @@ fun NotificationsInboxDialog(
                                         showLiveDot = false,
                                     )
                                 }
-                                val dateStr = remember(item.createdAt) {
-                                    item.createdAt?.toDate()?.let { d -> notifDateFmt.get()?.format(d) } ?: "এইমাত্র"
+                                val justNowText = arenaStr("এইমাত্র", "Just now")
+                                val dateStr = remember(item.createdAt, justNowText) {
+                                    item.createdAt?.toDate()?.let { d -> notifDateFmt.get()?.format(d) } ?: justNowText
                                 }
                                 val extractedRoomId = remember(item.message) {
                                     Regex("Room ID:\\s*([A-Za-z0-9_-]+)").find(item.message)?.groupValues?.getOrNull(1)
@@ -1414,23 +1471,26 @@ fun NotificationsInboxDialog(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .drawBehind {
-                                            drawRect(
-                                                brush = Brush.verticalGradient(
-                                                    listOf(notifVisual.primaryAccent, notifVisual.secondaryAccent)
-                                                ),
-                                                size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height),
+                                        .drawWithCache {
+                                            val barBrush = Brush.verticalGradient(
+                                                listOf(notifVisual.primaryAccent, notifVisual.secondaryAccent)
                                             )
-                                            drawCircle(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        notifVisual.primaryAccent.copy(alpha = if (isDarkSurface) 0.14f else 0.08f),
-                                                        Color.Transparent,
-                                                    ),
-                                                    center = Offset(size.width * 0.92f, size.height * 0.15f),
-                                                    radius = size.width * 0.48f,
+                                            val barWidth = 4.dp.toPx()
+                                            val cornerGlow = Brush.radialGradient(
+                                                colors = listOf(
+                                                    notifVisual.primaryAccent.copy(alpha = if (isDarkSurface) 0.14f else 0.08f),
+                                                    Color.Transparent,
                                                 ),
+                                                center = Offset(size.width * 0.92f, size.height * 0.15f),
+                                                radius = (size.width * 0.48f).coerceAtLeast(1f),
                                             )
+                                            onDrawBehind {
+                                                drawRect(
+                                                    brush = barBrush,
+                                                    size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+                                                )
+                                                drawCircle(brush = cornerGlow)
+                                            }
                                         },
                                 ) {
                                     Column(
@@ -1584,7 +1644,7 @@ fun NotificationsInboxDialog(
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .height(48.dp),
                 ) {
-                    Text("বন্ধ করুন")
+                    Text(arenaStr("বন্ধ করুন", "Close"))
                 }
             }
         }
@@ -1784,21 +1844,25 @@ fun FuturisticMatchTimerBoard(
             color = ClassicObsidianVelvet,
             modifier = modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                secondaryAccent.copy(alpha = 0.65f),
-                                accent,
-                                secondaryAccent.copy(alpha = 0.65f),
-                                Color.Transparent,
-                            )
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = 1.8.dp.toPx(),
+                .drawWithCache {
+                    val topLineBrush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            secondaryAccent.copy(alpha = 0.65f),
+                            accent,
+                            secondaryAccent.copy(alpha = 0.65f),
+                            Color.Transparent,
+                        )
                     )
+                    val topLineStroke = 1.8.dp.toPx()
+                    onDrawBehind {
+                        drawLine(
+                            brush = topLineBrush,
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, 0f),
+                            strokeWidth = topLineStroke,
+                        )
+                    }
                 },
         ) {
             Row(
@@ -1884,21 +1948,22 @@ fun FuturisticMatchTimerBoard(
             ),
             modifier = modifier
                 .fillMaxWidth()
-                .drawBehind {
+                .drawWithCache {
                     val bracketLen = 14.dp.toPx()
                     val stroke = 2.dp.toPx()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.14f), Color.Transparent),
-                            center = Offset(size.width / 2f, size.height * 0.55f),
-                            radius = size.width * 0.55f,
-                        ),
+                    val glowCircle = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.14f), Color.Transparent),
+                        center = Offset(size.width / 2f, size.height * 0.55f),
+                        radius = (size.width * 0.55f).coerceAtLeast(1f),
                     )
-                    // Classic championship gold corner brackets
-                    drawLine(accent, Offset(0f, bracketLen), Offset(0f, 0f), stroke)
-                    drawLine(accent, Offset(0f, 0f), Offset(bracketLen, 0f), stroke)
-                    drawLine(secondaryAccent, Offset(size.width, size.height - bracketLen), Offset(size.width, size.height), stroke)
-                    drawLine(secondaryAccent, Offset(size.width - bracketLen, size.height), Offset(size.width, size.height), stroke)
+                    onDrawBehind {
+                        drawCircle(brush = glowCircle)
+                        // Classic championship gold corner brackets
+                        drawLine(accent, Offset(0f, bracketLen), Offset(0f, 0f), stroke)
+                        drawLine(accent, Offset(0f, 0f), Offset(bracketLen, 0f), stroke)
+                        drawLine(secondaryAccent, Offset(size.width, size.height - bracketLen), Offset(size.width, size.height), stroke)
+                        drawLine(secondaryAccent, Offset(size.width - bracketLen, size.height), Offset(size.width, size.height), stroke)
+                    }
                 },
         ) {
             Column(
@@ -1985,9 +2050,12 @@ fun FuturisticMatchTimerBoard(
                     ) {
                         Text(
                             text = if (status == TournamentStatus.PLAYING) {
-                                "ম্যাচ লাইভ চলছে · রেজিস্ট্রেশন বন্ধ"
+                                arenaStr("ম্যাচ লাইভ চলছে · রেজিস্ট্রেশন বন্ধ", "Match is Live · Registration Closed")
                             } else {
-                                "বিজয়ী: ${winnerTag.ifBlank { "যাচাইকৃত" }} · পুরস্কার ৳$winnerPrize"
+                                arenaStr(
+                                    "বিজয়ী: ${winnerTag.ifBlank { "যাচাইকৃত" }} · পুরস্কার ৳$winnerPrize",
+                                    "Winner: ${winnerTag.ifBlank { "Verified" }} · Prize ৳$winnerPrize",
+                                )
                             },
                             color = accent,
                             style = MaterialTheme.typography.labelLarge.copy(fontFamily = ChakraPetchFamily),
@@ -2133,7 +2201,7 @@ fun ArenaSplashScreen(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "প্রো ই-স্পোর্টস টুর্নামেন্ট অ্যারেনা",
+                text = arenaStr("প্রো ই-স্পোর্টস টুর্নামেন্ট অ্যারেনা", "Pro Esports Tournament Arena"),
                 style = MaterialTheme.typography.labelSmall.copy(
                     letterSpacing = 1.sp,
                     color = ArenaCyan,
@@ -2150,7 +2218,7 @@ fun ArenaSplashScreen(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "লাইভ লবি লোড হচ্ছে...",
+                text = arenaStr("লাইভ লবি লোড হচ্ছে...", "Loading live lobby..."),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFFCBD5E1),
             )

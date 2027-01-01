@@ -87,6 +87,18 @@ class ArenaRepository(
 
     private fun userDoc(uid: String) = db.collection("users").document(uid)
 
+    private fun usernameDocId(uid: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(uid.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { "%02x".format(it) }.take(24)
+        return "u_$hex"
+    }
+
+    private fun usernameLookupRef(uid: String) =
+        db.collection("playerUsernames").document(usernameDocId(uid))
+
+    private fun normalizeGamerTag(gamerTag: String): String =
+        gamerTag.trim().lowercase(java.util.Locale.ROOT).take(30)
+
     private fun deterministicSevenDigitId(uid: String): Int {
         val digest = MessageDigest.getInstance("SHA-256").digest(uid.toByteArray(Charsets.UTF_8))
         val raw = ((digest[0].toInt() and 0x7F) shl 24) or
@@ -505,6 +517,17 @@ class ArenaRepository(
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
                 )
+                val tagDocId = usernameDocId(uid)
+                batch.set(
+                    usernameLookupRef(uid),
+                    mapOf(
+                        "tagDocId" to tagDocId,
+                        "normalizedTag" to normalizeGamerTag(gamerTag),
+                        "gamerTag" to gamerTag.take(30),
+                        "userId" to uid,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                )
                 batch.commit().await()
             } else {
                 val profileUpdates = mutableMapOf<String, Any>()
@@ -519,18 +542,35 @@ class ArenaRepository(
                     ref.update(profileUpdates).await()
                 }
                 val lbRef = db.collection("leaderboard").document(uid)
+                val currentTag = snap.getString("gamerTag")?.takeIf { it.isNotBlank() } ?: "PLAYER"
                 if (!lbRef.get().await().exists()) {
-                    val gamerTag = snap.getString("gamerTag")?.takeIf { it.isNotBlank() } ?: "PLAYER"
                     val played = snap.getLong("matchesPlayed") ?: 0L
                     lbRef.set(
                         mapOf(
                             "userId" to uid,
-                            "gamerTag" to gamerTag.take(30),
+                            "gamerTag" to currentTag.take(30),
                             "monthlyMatches" to played,
                             "monthlyEarnings" to 0L,
                             "lifetimeMatches" to played,
                             "lifetimeEarnings" to 0L,
                             "visibility" to "PUBLIC",
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        )
+                    ).await()
+                }
+                val uLookupRef = usernameLookupRef(uid)
+                val uLookupSnap = uLookupRef.get().await()
+                val desiredNorm = normalizeGamerTag(currentTag)
+                if (!uLookupSnap.exists() ||
+                    uLookupSnap.getString("normalizedTag") != desiredNorm ||
+                    uLookupSnap.getString("gamerTag") != currentTag.take(30)
+                ) {
+                    uLookupRef.set(
+                        mapOf(
+                            "tagDocId" to usernameDocId(uid),
+                            "normalizedTag" to desiredNorm,
+                            "gamerTag" to currentTag.take(30),
+                            "userId" to uid,
                             "updatedAt" to FieldValue.serverTimestamp(),
                         )
                     ).await()
@@ -573,6 +613,15 @@ class ArenaRepository(
                     mapOf("gamerTag" to cleanTag, "updatedAt" to FieldValue.serverTimestamp())
                 ).await()
             }
+            usernameLookupRef(uid).set(
+                mapOf(
+                    "tagDocId" to usernameDocId(uid),
+                    "normalizedTag" to normalizeGamerTag(cleanTag),
+                    "gamerTag" to cleanTag,
+                    "userId" to uid,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1444,6 +1493,15 @@ class ArenaRepository(
                     mapOf("gamerTag" to cleanTag, "updatedAt" to FieldValue.serverTimestamp())
                 ).await()
             }
+            usernameLookupRef(targetUser.userId).set(
+                mapOf(
+                    "tagDocId" to usernameDocId(targetUser.userId),
+                    "normalizedTag" to normalizeGamerTag(cleanTag),
+                    "gamerTag" to cleanTag,
+                    "userId" to targetUser.userId,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1639,13 +1697,20 @@ class ArenaRepository(
             val title = snap.getString("title").orEmpty()
             val cleanRoomId = roomId.trim().take(40)
             val cleanRoomPass = roomPassword.trim().take(40)
+            val cleanSched = scheduleLabel.trim().ifBlank { "Check Room" }.take(60)
+            val safeStartAt = startAtMillis.coerceAtLeast(0L)
 
-            val joinedUids = if (cleanRoomId.isNotBlank() && (cleanRoomId != oldRoomId || cleanRoomPass != oldRoomPass)) {
-                tRef.collection("participants").get().await().documents
-                    .mapNotNull { it.getString("userId")?.takeIf { uid -> uid.isNotBlank() } }
-                    .distinct()
-            } else {
-                emptyList()
+            val roomCredentialsUpdated = (cleanRoomId.isNotBlank() || cleanRoomPass.isNotBlank()) &&
+                (cleanRoomId != oldRoomId || cleanRoomPass != oldRoomPass)
+
+            val joinedUids = tRef.collection("participants").get().await().documents
+                .mapNotNull { it.getString("userId")?.takeIf { uid -> uid.isNotBlank() } }
+                .distinct()
+
+            val mappedRegStatus = when (status) {
+                TournamentStatus.OPEN -> RegistrationStatus.UPCOMING.name
+                TournamentStatus.PLAYING -> RegistrationStatus.PLAYING.name
+                TournamentStatus.COMPLETED -> RegistrationStatus.COMPLETED.name
             }
 
             val ops = mutableListOf<(WriteBatch) -> Unit>()
@@ -1656,27 +1721,52 @@ class ArenaRepository(
                         "status" to status.name,
                         "roomId" to cleanRoomId,
                         "roomPassword" to cleanRoomPass,
-                        "scheduleLabel" to scheduleLabel.trim().ifBlank { "Check Room" }.take(60),
-                        "startAtMillis" to startAtMillis.coerceAtLeast(0L),
+                        "scheduleLabel" to cleanSched,
+                        "startAtMillis" to safeStartAt,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     )
                 )
             }
-            // Automatically notify ONLY players who joined this match (chunked by 500 per Firestore rule limit)
-            joinedUids.chunked(500).forEach { uidChunk ->
-                ops += { b ->
-                    b.set(
-                        db.collection("notifications").document(),
-                        mapOf(
-                            "title" to "ROOM ID & PASS LIVE · #$matchCode",
-                            "message" to "$title\nRoom ID: $cleanRoomId · Pass: ${cleanRoomPass.ifBlank { "No Pass" }}\nম্যাচ শুরু হওয়ার আগে দ্রুত কাস্টম রুমে প্রবেশ করুন!",
-                            "type" to "ROOM_ALERT",
-                            "matchCode" to matchCode.take(32),
-                            "visibility" to "TARGETED",
-                            "targetUserIds" to uidChunk,
-                            "createdAt" to FieldValue.serverTimestamp(),
+            // Keep joined players' personal registration cards synced with the updated Room ID, Password & Status
+            joinedUids.forEach { uid ->
+                val regRef = userDoc(uid).collection("registrations").document("reg_$tournamentId")
+                if (regRef.get().await().exists()) {
+                    ops += { b ->
+                        b.update(
+                            regRef,
+                            mapOf(
+                                "roomId" to cleanRoomId,
+                                "roomPassword" to cleanRoomPass,
+                                "scheduleLabel" to cleanSched,
+                                "startAtMillis" to safeStartAt,
+                                "status" to mappedRegStatus,
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            )
                         )
-                    )
+                    }
+                }
+            }
+            // Automatically notify ONLY players who joined this match whenever Room ID or Password is added/changed
+            if (roomCredentialsUpdated && joinedUids.isNotEmpty()) {
+                val roomText = cleanRoomId.ifBlank { "Set in App" }
+                val passText = cleanRoomPass.ifBlank { "No Pass" }
+                val safeNotifTitle = "ROOM ID & PASS LIVE · #$matchCode".take(100)
+                val safeNotifMsg = "${title.take(100)}\nRoom ID: $roomText · Pass: $passText\nম্যাচ শুরু হওয়ার আগে দ্রুত কাস্টম রুমে প্রবেশ করুন!".take(390)
+                joinedUids.chunked(500).forEach { uidChunk ->
+                    ops += { b ->
+                        b.set(
+                            db.collection("notifications").document(),
+                            mapOf(
+                                "title" to safeNotifTitle,
+                                "message" to safeNotifMsg,
+                                "type" to "ROOM_ALERT",
+                                "matchCode" to matchCode.take(32),
+                                "visibility" to "TARGETED",
+                                "targetUserIds" to uidChunk,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                            )
+                        )
+                    }
                 }
             }
             commitOpsInChunks(ops)
@@ -2272,6 +2362,166 @@ class ArenaRepository(
             )
         ),
     )
+
+    /**
+     * Direct winner payout fallback for matches whose participant roster is empty or was managed externally.
+     * Credits the picked user's winningBalance, records transaction + leaderboard + recentWins, and marks match COMPLETED.
+     */
+    suspend fun adminAwardTournamentWinnerDirect(
+        tournament: Tournament,
+        winner: UserProfile,
+        prizeAmount: Long,
+        kills: Long = 0L,
+    ): Result<Unit> {
+        val path = "tournaments/${tournament.id}"
+        return try {
+            requireUserId()
+            val safePrize = prizeAmount.coerceIn(0L, 1_000_000L)
+            val safeKills = kills.coerceIn(0L, 100L)
+            val safeTag = winner.gamerTag.ifBlank { winner.displayName.ifBlank { "PLAYER" } }.take(40)
+            require(winner.userId.isNotBlank()) { "সঠিক প্লেয়ার সিলেক্ট করুন।" }
+
+            val tRef = db.collection("tournaments").document(tournament.id)
+            val partRef = tRef.collection("participants").document(winner.userId)
+            val partSnap = partRef.get().await()
+            if (partSnap.exists()) {
+                return adminSettleMatchResults(
+                    tournament = tournament,
+                    settlements = listOf(
+                        PlayerSettlementInput(
+                            userId = winner.userId,
+                            gamerTag = safeTag,
+                            kills = safeKills,
+                            rankPosition = 1,
+                            rankPrize = safePrize,
+                            killBonusOverride = 0L,
+                        )
+                    ),
+                )
+            }
+
+            val uRef = userDoc(winner.userId)
+            val uSnap = uRef.get().await()
+            require(uSnap.exists()) { "নির্বাচিত ইউজারের প্রোফাইল পাওয়া যায়নি।" }
+
+            val lbRef = db.collection("leaderboard").document(winner.userId)
+            val lbExists = lbRef.get().await().exists()
+            val regRef = uRef.collection("registrations").document("reg_${tournament.id}")
+            val regExists = regRef.get().await().exists()
+
+            val batch = db.batch()
+            val userUpdates = mutableMapOf<String, Any>(
+                "matchesWon" to FieldValue.increment(1L),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            if (safePrize > 0L) {
+                userUpdates["winningBalance"] = FieldValue.increment(safePrize)
+                userUpdates["totalEarnings"] = FieldValue.increment(safePrize)
+            }
+            batch.update(uRef, userUpdates)
+
+            if (safePrize > 0L) {
+                batch.set(
+                    db.collection("walletRequests").document(),
+                    mapOf(
+                        "userId" to winner.userId,
+                        "playerTag" to safeTag,
+                        "txType" to TxType.WINNING.name,
+                        "amount" to safePrize,
+                        "provider" to "Arena",
+                        "reference" to "WIN-#${tournament.matchCode}".take(64),
+                        "note" to "Direct Winner #1 ($safeKills Kills) · ${tournament.title.take(50)}".take(160),
+                        "status" to TxStatus.COMPLETED.name,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+
+                batch.set(
+                    db.collection("notifications").document(),
+                    mapOf(
+                        "title" to "MATCH REWARD WON · +৳$safePrize".take(100),
+                        "message" to "অভিনন্দন $safeTag! ম্যাচ #${tournament.matchCode} থেকে আপনার উইনিং ওয়ালেটে ৳$safePrize যোগ হয়েছে!".take(390),
+                        "type" to "WINNING_REWARD",
+                        "matchCode" to tournament.matchCode.take(32),
+                        "visibility" to "TARGETED",
+                        "targetUserIds" to listOf(winner.userId),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+
+                if (lbExists) {
+                    batch.update(
+                        lbRef,
+                        mapOf(
+                            "gamerTag" to safeTag.take(30),
+                            "monthlyEarnings" to FieldValue.increment(safePrize),
+                            "lifetimeEarnings" to FieldValue.increment(safePrize),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        )
+                    )
+                } else {
+                    val played = uSnap.getLong("matchesPlayed") ?: 1L
+                    batch.set(
+                        lbRef,
+                        mapOf(
+                            "userId" to winner.userId,
+                            "gamerTag" to safeTag.take(30),
+                            "monthlyMatches" to played,
+                            "monthlyEarnings" to safePrize,
+                            "lifetimeMatches" to played,
+                            "lifetimeEarnings" to safePrize,
+                            "visibility" to "PUBLIC",
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        )
+                    )
+                }
+
+                batch.set(
+                    db.collection("recentWins").document(),
+                    mapOf(
+                        "userId" to winner.userId,
+                        "gamerTag" to safeTag,
+                        "amount" to safePrize,
+                        "modeLabel" to ArenaCatalog.modeById(tournament.modeId).title,
+                        "matchCode" to tournament.matchCode,
+                        "visibility" to "PUBLIC",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+            }
+
+            if (regExists) {
+                batch.update(
+                    regRef,
+                    mapOf(
+                        "status" to RegistrationStatus.COMPLETED.name,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                )
+            }
+
+            batch.update(
+                tRef,
+                mapOf(
+                    "winnerTag" to safeTag,
+                    "winnerPrize" to safePrize,
+                    "status" to TournamentStatus.COMPLETED.name,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            )
+
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
 
     suspend fun adminSavePaymentConfig(
         bkashNumber: String,

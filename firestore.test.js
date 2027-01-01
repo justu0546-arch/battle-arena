@@ -967,10 +967,11 @@ test("Primary Owner can appoint Moderators with operational Admin powers while b
   );
 });
 
-test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred escrow, admin alert & delete on settle", async () => {
+test("Private 1v1 Challenge Arena: username lookup, invite -> isolated room, locked player cancel/delete, admin settle & cleanup", async () => {
   const admin = adminDb();
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlie = testEnv.authenticatedContext("charlie_uid", { email: "charlie@example.com" }).firestore();
   const ts = new Date(Date.now() - 2000);
 
   await assertSucceeds(alice.collection("users").doc(ALICE_UID).set(freshProfile(ALICE_UID)));
@@ -978,7 +979,37 @@ test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred es
   await assertSucceeds(admin.collection("users").doc(ALICE_UID).update({ balance: 60, winningBalance: 40, updatedAt: ts }));
   await assertSucceeds(admin.collection("users").doc(BOB_UID).update({ balance: 100, winningBalance: 20, updatedAt: ts }));
 
-  // Normal player can send TEXT chat; CANNOT post DEAL_CARD or SYSTEM messages into chat
+  // Public username lookup table (Game ID Name only; prevents spoofing another user's doc)
+  await assertSucceeds(
+    alice.collection("playerUsernames").doc("u_alice_hash_1").set({
+      tagDocId: "u_alice_hash_1",
+      normalizedTag: "playeroneff",
+      gamerTag: "PlayerOneFF",
+      userId: ALICE_UID,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("playerUsernames").doc("u_bob_hash_2").set({
+      tagDocId: "u_bob_hash_2",
+      normalizedTag: "bobff",
+      gamerTag: "BobFF",
+      userId: BOB_UID,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(
+    alice.collection("playerUsernames").doc("u_spoof_bob").set({
+      tagDocId: "u_spoof_bob",
+      normalizedTag: "bobff",
+      gamerTag: "BobFF",
+      userId: BOB_UID,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(alice.collection("playerUsernames").where("normalizedTag", "==", "bobff").get());
+
+  // Normal player can send TEXT chat; CANNOT post DEAL_CARD or spoof OWNER
   await assertSucceeds(
     alice.collection("matchDealMessages").doc("msg_txt_1").set({
       userId: ALICE_UID,
@@ -1013,53 +1044,119 @@ test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred es
     })
   );
 
-  // Create OPEN deal with ZERO escrow deducted yet
+  // Players can NO LONGER create public OPEN match deals
   const dealId1 = "md_1735689000111_101";
-  await assertSucceeds(
-    alice.collection("matchDeals").doc(dealId1).set({
-      dealCode: "MD-101",
-      creatorUid: ALICE_UID,
-      creatorTag: "PlayerOneFF",
+  const baseDealPayload = {
+    dealCode: "MD-101",
+    creatorUid: ALICE_UID,
+    creatorTag: "PlayerOneFF",
+    opponentUid: BOB_UID,
+    opponentTag: "BobFF",
+    targetOpponentTag: "BobFF",
+    gameCategory: "FREE_FIRE",
+    modeLabel: "1v1 CS",
+    mapName: "Bermuda",
+    entryFee: 50,
+    totalPot: 100,
+    adminWinningPrize: 0,
+    creatorPaidFromDeposit: 0,
+    creatorPaidFromWinning: 0,
+    opponentPaidFromDeposit: 0,
+    opponentPaidFromWinning: 0,
+    termsVersion: 1,
+    creatorApprovedVersion: 0,
+    opponentApprovedVersion: 0,
+    lastEditedByUid: ALICE_UID,
+    noRefundAccepted: false,
+    rulesNote: "Headshot only",
+    scheduleLabel: "Tonight 9 PM",
+    roomId: "",
+    roomPassword: "",
+    winnerUid: "",
+    winnerTag: "",
+    status: "PENDING_INVITE",
+    visibility: "PRIVATE",
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  await assertFails(
+    alice.collection("matchDeals").doc("md_old_open").set({
+      ...baseDealPayload,
       opponentUid: "",
       opponentTag: "",
-      targetOpponentTag: "BobFF",
-      gameCategory: "FREE_FIRE",
-      modeLabel: "1v1 CS",
-      mapName: "Bermuda",
-      entryFee: 50,
-      totalPot: 100,
-      adminWinningPrize: 0,
-      creatorPaidFromDeposit: 0,
-      creatorPaidFromWinning: 0,
-      opponentPaidFromDeposit: 0,
-      opponentPaidFromWinning: 0,
-      termsVersion: 1,
-      creatorApprovedVersion: 0,
-      opponentApprovedVersion: 0,
-      lastEditedByUid: ALICE_UID,
-      noRefundAccepted: false,
-      rulesNote: "Headshot only",
-      scheduleLabel: "Tonight 9 PM",
-      roomId: "",
-      roomPassword: "",
-      winnerUid: "",
-      winnerTag: "",
       status: "OPEN",
       visibility: "PUBLIC",
-      createdAt: ts,
-      updatedAt: ts,
     })
   );
 
-  // Bob joins OPEN deal -> NEGOTIATING (still no money deducted)
+  // Alice sends Private 1v1 challenge by username (PENDING_INVITE) + targeted invite notification to Bob
+  const challengeBatch = alice.batch();
+  challengeBatch.set(alice.collection("matchDeals").doc(dealId1), baseDealPayload);
+  challengeBatch.set(alice.collection("notifications").doc("notif_invite_bob"), {
+    title: "নতুন ১v১ চ্যালেঞ্জ ইনভাইট · #MD-101",
+    message: "PlayerOneFF আপনাকে 1v1 CS চ্যালেঞ্জ করেছে!",
+    type: "CHALLENGE_INVITE",
+    matchCode: dealId1,
+    visibility: "TARGETED",
+    targetUserIds: [BOB_UID],
+    createdAt: ts,
+  });
+  await assertSucceeds(challengeBatch.commit());
+
+  // Privacy isolation: Alice & Bob CAN read/query their deals; Charlie CANNOT read or list!
+  await assertSucceeds(alice.collection("matchDeals").where("creatorUid", "==", ALICE_UID).get());
+  await assertSucceeds(bob.collection("matchDeals").where("opponentUid", "==", BOB_UID).get());
+  await assertFails(charlie.collection("matchDeals").doc(dealId1).get());
+  await assertFails(charlie.collection("matchDeals").get());
+
+  // Charlie CANNOT hijack/accept Bob's invite
+  await assertFails(
+    charlie.collection("matchDeals").doc(dealId1).update({
+      opponentTag: "Charlie",
+      status: "NEGOTIATING",
+      updatedAt: new Date(Date.now() - 1600),
+    })
+  );
+
+  // Bob accepts PENDING_INVITE -> opens isolated Private 1v1 Room (NEGOTIATING)
   await assertSucceeds(
     bob.collection("matchDeals").doc(dealId1).update({
-      opponentUid: BOB_UID,
       opponentTag: "BobFF",
       status: "NEGOTIATING",
       updatedAt: new Date(Date.now() - 1500),
     })
   );
+
+  // Isolated Private Chat inside matchDeals/{dealId}/messages: participants allowed, Charlie DENIED!
+  await assertSucceeds(
+    alice.collection("matchDeals").doc(dealId1).collection("messages").doc("pm_1").set({
+      userId: ALICE_UID,
+      playerTag: "PlayerOneFF",
+      senderRole: "PLAYER",
+      message: "Let's play ৳60 no grenade!",
+      createdAt: ts,
+    })
+  );
+  await assertFails(
+    charlie.collection("matchDeals").doc(dealId1).collection("messages").doc("pm_spy").set({
+      userId: "charlie_uid",
+      playerTag: "Charlie",
+      senderRole: "PLAYER",
+      message: "Intruding!",
+      createdAt: ts,
+    })
+  );
+  await assertFails(charlie.collection("matchDeals").doc(dealId1).collection("messages").get());
+
+  // Once accepted into Private Room, players CANNOT cancel or delete the match!
+  await assertFails(
+    alice.collection("matchDeals").doc(dealId1).update({
+      status: "CANCELLED",
+      updatedAt: new Date(Date.now() - 1400),
+    })
+  );
+  await assertFails(alice.collection("matchDeals").doc(dealId1).delete());
+  await assertFails(bob.collection("matchDeals").doc(dealId1).delete());
 
   // Bob customizes entry fee to ৳60 -> termsVersion bumps to 2 & approvals reset
   await assertSucceeds(
@@ -1167,7 +1264,6 @@ test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred es
   await assertSucceeds(approveBatch.commit());
 
   // Joined players (Alice & Bob) and Admin CAN read credentials; outsider (Charlie) MUST BE DENIED!
-  const charlie = testEnv.authenticatedContext("charlie_uid", { email: "charlie@example.com" }).firestore();
   await assertSucceeds(alice.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
   await assertSucceeds(bob.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
   await assertSucceeds(admin.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials").get());
@@ -1181,6 +1277,7 @@ test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred es
   }));
 
   const settleBatch = admin.batch();
+  settleBatch.delete(admin.collection("matchDeals").doc(dealId1).collection("messages").doc("pm_1"));
   settleBatch.delete(admin.collection("matchDeals").doc(dealId1).collection("roomAccess").doc("credentials"));
   settleBatch.update(admin.collection("users").doc(BOB_UID), {
     winningBalance: 120,
@@ -1193,7 +1290,7 @@ test("Match Deal Arena v2: pure text chat, customize & dual-approval deferred es
   await assertSucceeds(settleBatch.commit());
 });
 
-test("Video Player Reports: <=15s chunked upload succeeds; >16s fails; non-owner blocked; Admin reads & purges", async () => {
+test("Video Player Reports: <=15s up to 20 MB (45 chunks) succeeds; >16s or >21 MB fails; non-owner blocked; Admin reads & purges", async () => {
   const admin = adminDb();
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bob = testEnv.authenticatedContext(BOB_UID).firestore();
@@ -1222,7 +1319,29 @@ test("Video Player Reports: <=15s chunked upload succeeds; >16s fails; non-owner
     })
   );
 
-  // Valid <=15s video report batched with chunk 0 succeeds
+  // >21 MB or >45 chunks MUST fail
+  await assertFails(
+    alice.collection("playerReports").doc("vr_too_big").set({
+      reporterUid: ALICE_UID,
+      reporterTag: "PlayerOneFF",
+      reportedTag: "CheaterFF",
+      matchOrDealCode: "MD-101",
+      reasonCategory: "হ্যাক / চিটিং",
+      description: "Oversize clip",
+      durationMs: 14000,
+      fileSizeBytes: 25000000,
+      chunkCount: 52,
+      mimeType: "video/mp4",
+      thumbnailBase64: "data:image/jpeg;base64,AAAA",
+      status: "OPEN",
+      adminNote: "",
+      expiresAtMillis: Date.now() + 86400000,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Valid <=15s 20 MB (42 chunks) video report batched with chunk 0 & chunk 41 succeeds
   const reportBatch = alice.batch();
   reportBatch.set(alice.collection("playerReports").doc(reportId), {
     reporterUid: ALICE_UID,
@@ -1230,10 +1349,10 @@ test("Video Player Reports: <=15s chunked upload succeeds; >16s fails; non-owner
     reportedTag: "CheaterFF",
     matchOrDealCode: "MD-101",
     reasonCategory: "হ্যাক / চিটিং",
-    description: "Auto headshot proof",
-    durationMs: 12000,
-    fileSizeBytes: 1000,
-    chunkCount: 1,
+    description: "Auto headshot proof (20 MB HD)",
+    durationMs: 15000,
+    fileSizeBytes: 20000000,
+    chunkCount: 42,
     mimeType: "video/mp4",
     thumbnailBase64: "data:image/jpeg;base64,AAAA",
     status: "OPEN",
@@ -1246,13 +1365,17 @@ test("Video Player Reports: <=15s chunked upload succeeds; >16s fails; non-owner
     chunkIndex: 0,
     data: "AAAA",
   });
+  reportBatch.set(alice.collection("playerReports").doc(reportId).collection("chunks").doc("41"), {
+    chunkIndex: 41,
+    data: "BBBB",
+  });
   await assertSucceeds(reportBatch.commit());
 
   // Bob cannot read Alice's report or chunk
   await assertFails(bob.collection("playerReports").doc(reportId).get());
   await assertFails(bob.collection("playerReports").doc(reportId).collection("chunks").doc("0").get());
 
-  // Admin can read, update status, and purge chunk + report
+  // Admin can read, update status, and purge chunks + report
   await assertSucceeds(admin.collection("playerReports").doc(reportId).get());
   await assertSucceeds(admin.collection("playerReports").doc(reportId).collection("chunks").get());
   await assertSucceeds(
@@ -1263,6 +1386,7 @@ test("Video Player Reports: <=15s chunked upload succeeds; >16s fails; non-owner
     })
   );
   await assertSucceeds(admin.collection("playerReports").doc(reportId).collection("chunks").doc("0").delete());
+  await assertSucceeds(admin.collection("playerReports").doc(reportId).collection("chunks").doc("41").delete());
   await assertSucceeds(admin.collection("playerReports").doc(reportId).delete());
 });
 

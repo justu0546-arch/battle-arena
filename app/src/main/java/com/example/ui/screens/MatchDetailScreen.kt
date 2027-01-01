@@ -102,7 +102,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.ArenaCatalog
+import com.example.data.LocalArenaLanguage
 import com.example.data.MatchResultCalculator
+import com.example.data.arenaStr
 import com.example.data.model.MatchParticipant
 import com.example.data.model.MatchRegistration
 import com.example.data.model.Tournament
@@ -115,7 +117,6 @@ import com.example.ui.components.MatchWinnersLeaderboardCard
 import com.example.ui.components.ProofUploadReminderBanner
 import com.example.ui.components.SlotKickWarningBanner
 import com.example.ui.components.arenaCyberBackdrop
-import com.example.ui.components.rememberArenaClockMillis
 import com.example.ui.theme.ArenaCyan
 import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
@@ -146,6 +147,7 @@ fun MatchDetailScreen(
     onJoinMatch: (Tournament, Int, List<String>, String, () -> Unit) -> Unit,
 ) {
     val arenaColors = LocalArenaColors.current
+    val lang = LocalArenaLanguage.current
     val clipboard = LocalClipboardManager.current
 
     var showProofDialog by remember { mutableStateOf(false) }
@@ -160,10 +162,10 @@ fun MatchDetailScreen(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("ম্যাচটি আর সক্রিয় নেই", style = MaterialTheme.typography.titleLarge)
+            Text(arenaStr("ম্যাচটি আর সক্রিয় নেই", "Match is no longer active"), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
             Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange)) {
-                Text("ম্যাচ তালিকায় ফিরুন")
+                Text(arenaStr("ম্যাচ তালিকায় ফিরুন", "Back to Matches"))
             }
         }
         return
@@ -194,12 +196,9 @@ fun MatchDetailScreen(
         if (isCompleted) MatchResultCalculator.buildLeaderboardRows(participants)
         else emptyList()
     }
-    val nowMillis = rememberArenaClockMillis(
-        enabled = tournament.parsedStatus == TournamentStatus.OPEN && tournament.startAtMillis > 0L,
-    )
     val rules = remember(tournament.id, tournament.modeId, tournament.maxSlots) { ArenaCatalog.rulesForTournament(tournament) }
-    val formattedSchedule = remember(tournament.startAtMillis, tournament.scheduleLabel) {
-        ArenaCatalog.formatMatchDateTime(tournament.startAtMillis, tournament.scheduleLabel)
+    val formattedSchedule = remember(tournament.startAtMillis, tournament.scheduleLabel, lang) {
+        ArenaCatalog.formatMatchDateTime(tournament.startAtMillis, tournament.scheduleLabel, lang)
     }
 
     val isDark = arenaColors.isDark
@@ -234,7 +233,7 @@ fun MatchDetailScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "পিছনে যান",
+                            contentDescription = arenaStr("পিছনে যান", "Go back"),
                             tint = primaryInk,
                             modifier = Modifier.size(20.dp),
                         )
@@ -327,7 +326,7 @@ fun MatchDetailScreen(
                                 )
                                 DetailTagChip(
                                     Icons.Rounded.EmojiEvents,
-                                    if (tournament.entryFee == 0L) "ফ্রি ম্যাচ" else "পেইড ম্যাচ",
+                                    if (tournament.entryFee == 0L) arenaStr("ফ্রি ম্যাচ", "Free Match") else arenaStr("পেইড ম্যাচ", "Paid Match"),
                                     if (isDark) Color(0xFF261439) else Color(0xFFF3E8FF),
                                     if (isDark) Color(0xFFC084FC) else Color(0xFF7E22CE),
                                     if (isDark) Color(0xFF6B21A8) else Color(0xFFC084FC),
@@ -350,7 +349,7 @@ fun MatchDetailScreen(
                                 DetailTabButton(
                                     selected = selectedTab == 0,
                                     icon = Icons.Rounded.SportsEsports,
-                                    label = "তথ্য ও নিয়মাবলী",
+                                    label = arenaStr("তথ্য ও নিয়মাবলী", "Info & Rules"),
                                     unselectedColor = secondaryInk,
                                     onClick = { selectedTab = 0 },
                                     modifier = Modifier.weight(1f).testTag("detail_tab_info"),
@@ -358,7 +357,7 @@ fun MatchDetailScreen(
                                 DetailTabButton(
                                     selected = selectedTab == 1,
                                     icon = Icons.Rounded.Groups,
-                                    label = "অংশগ্রহণকারী ($displayJoinedCount/${tournament.maxSlots})",
+                                    label = arenaStr("অংশগ্রহণকারী ($displayJoinedCount/${tournament.maxSlots})", "Participants ($displayJoinedCount/${tournament.maxSlots})"),
                                     unselectedColor = secondaryInk,
                                     onClick = { selectedTab = 1 },
                                     modifier = Modifier.weight(1f).testTag("detail_tab_participants"),
@@ -390,7 +389,7 @@ fun MatchDetailScreen(
                                         icon = Icons.Rounded.EmojiEvents,
                                         iconBg = if (isDark) Color(0xFF2B2314) else Color(0xFFFEF3C7),
                                         iconTint = if (isDark) Color(0xFFF59E0B) else Color(0xFFB45309),
-                                        label = "মোট পুরস্কার",
+                                        label = arenaStr("মোট পুরস্কার", "Prize Pool"),
                                         value = "৳${tournament.totalPrize}",
                                         valueColor = if (isDark) Color(0xFFF59E0B) else Color(0xFFB45309),
                                         labelColor = secondaryInk,
@@ -401,7 +400,7 @@ fun MatchDetailScreen(
                                         icon = Icons.Rounded.Bolt,
                                         iconBg = if (isDark) Color(0xFF2D1622) else Color(0xFFFEE2E2),
                                         iconTint = if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C),
-                                        label = "প্রতি কিল",
+                                        label = arenaStr("প্রতি কিল", "Per Kill"),
                                         value = "৳${tournament.perKill}",
                                         valueColor = if (isDark) Color(0xFFF87171) else Color(0xFFB91C1C),
                                         labelColor = secondaryInk,
@@ -412,8 +411,8 @@ fun MatchDetailScreen(
                                         icon = Icons.Rounded.SportsEsports,
                                         iconBg = if (isDark) Color(0xFF122826) else Color(0xFFD1FAE5),
                                         iconTint = if (isDark) Color(0xFF34D399) else Color(0xFF047857),
-                                        label = "এন্ট্রি ফি",
-                                        value = if (tournament.entryFee == 0L) "ফ্রি" else "৳${tournament.entryFee}",
+                                        label = arenaStr("এন্ট্রি ফি", "Entry Fee"),
+                                        value = if (tournament.entryFee == 0L) arenaStr("ফ্রি", "FREE") else "৳${tournament.entryFee}",
                                         valueColor = if (isDark) Color(0xFF34D399) else Color(0xFF047857),
                                         labelColor = secondaryInk,
                                         modifier = Modifier.weight(1f),
@@ -428,7 +427,7 @@ fun MatchDetailScreen(
                                 ) {
                                     Icon(Icons.Rounded.EmojiEvents, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("সম্পূর্ণ পুরস্কার তালিকা দেখুন", style = MaterialTheme.typography.labelLarge)
+                                    Text(arenaStr("সম্পূর্ণ পুরস্কার তালিকা দেখুন", "View Full Prize Breakdown"), style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -466,13 +465,16 @@ fun MatchDetailScreen(
                                             modifier = Modifier.size(42.dp),
                                         )
                                         Text(
-                                            text = "এই ম্যাচের কোনো ফলাফল পাওয়া যায়নি",
+                                            text = arenaStr("এই ম্যাচের কোনো ফলাফল পাওয়া যায়নি", "No Match Results Yet"),
                                             color = primaryInk,
                                             style = MaterialTheme.typography.titleMedium,
                                             textAlign = TextAlign.Center,
                                         )
                                         Text(
-                                            text = "ফলাফল পাবলিশ হলে সকল প্লেয়ারের র‍্যাংক, কিল ও পুরস্কার সবার জন্য এখানে দেখা যাবে।",
+                                            text = arenaStr(
+                                                "ফলাফল পাবলিশ হলে সকল প্লেয়ারের র‍্যাংক, কিল ও পুরস্কার সবার জন্য এখানে দেখা যাবে।",
+                                                "Once published, all player ranks, kills & prizes will appear publicly here.",
+                                            ),
                                             color = secondaryInk,
                                             style = MaterialTheme.typography.bodySmall,
                                             textAlign = TextAlign.Center,
@@ -514,10 +516,11 @@ fun MatchDetailScreen(
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "ম্যাচ রেজাল্ট বা বিজয়ী স্ক্রিনশট প্রুফ",
+                                                text = arenaStr("ম্যাচ রেজাল্ট বা বিজয়ী স্ক্রিনশট প্রুফ", "Match Result / Winner Screenshot Proof"),
                                                 color = primaryInk,
                                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                             )
+                                            // Keep reminder text in Bangla per selective rules & warnings requirement
                                             Text(
                                                 text = "উইনিং দিতে দেরি হলে ম্যাচের স্ক্রিনশট আপলোড করবেন।",
                                                 color = if (isDark) Color(0xFF67E8F9) else Color(0xFF0E7490),
@@ -539,9 +542,9 @@ fun MatchDetailScreen(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
                                                         val statusLabel = when (proof.status.uppercase()) {
-                                                            "APPROVED" -> "অনুমোদিত"
-                                                            "REJECTED" -> "বাতিল"
-                                                            else -> "যাচাই চলছে"
+                                                            "APPROVED" -> arenaStr("অনুমোদিত", "Approved")
+                                                            "REJECTED" -> arenaStr("বাতিল", "Rejected")
+                                                            else -> arenaStr("যাচাই চলছে", "Pending Review")
                                                         }
                                                         val statusTint = when (proof.status.uppercase()) {
                                                             "APPROVED" -> Color(0xFF22C55E)
@@ -549,7 +552,7 @@ fun MatchDetailScreen(
                                                             else -> ArenaCyan
                                                         }
                                                         Text(
-                                                            text = "সাবমিট করা প্রুফ: $statusLabel",
+                                                            text = arenaStr("সাবমিট করা প্রুফ: $statusLabel", "Submitted Proof: $statusLabel"),
                                                             color = statusTint,
                                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                             modifier = Modifier.weight(1f),
@@ -568,7 +571,7 @@ fun MatchDetailScreen(
                                     ) {
                                         Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("বিজয় বা রেজাল্ট স্ক্রিনশট দিন", color = Color.Black, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text(arenaStr("বিজয় বা রেজাল্ট স্ক্রিনশট দিন", "Submit Winner Screenshot"), color = Color.Black, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     }
                                 }
                             }
@@ -601,7 +604,6 @@ fun MatchDetailScreen(
                                 status = tournament.parsedStatus,
                                 winnerTag = tournament.winnerTag,
                                 winnerPrize = tournament.winnerPrize,
-                                nowMillis = nowMillis,
                                 compact = false,
                             )
                         }
@@ -670,7 +672,7 @@ fun MatchDetailScreen(
                                                 ),
                                             )
                                             Text(
-                                                text = "আপনি এখনো ম্যাচে জয়েন করেননি।",
+                                                text = arenaStr("আপনি এখনো ম্যাচে জয়েন করেননি।", "You haven't joined this match yet."),
                                                 color = Color(0xFFFCA5A5),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
@@ -678,7 +680,10 @@ fun MatchDetailScreen(
                                         }
                                     }
                                     Text(
-                                        text = "ম্যাচে জয়েন না করলে পাসওয়ার্ড দেখতে পারবেন না। জয়েন করলে রুম আইডি, পাসওয়ার্ড ও প্লেয়ার লিস্ট আনলক হবে।",
+                                        text = arenaStr(
+                                            "ম্যাচে জয়েন না করলে পাসওয়ার্ড দেখতে পারবেন না। জয়েন করলে রুম আইডি, পাসওয়ার্ড ও প্লেয়ার লিস্ট আনলক হবে।",
+                                            "Join this match to unlock Room ID, Password & player roster.",
+                                        ),
                                         color = Color(0xFFE2E8F0),
                                         style = MaterialTheme.typography.bodySmall,
                                     )
@@ -689,7 +694,7 @@ fun MatchDetailScreen(
                                             colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                                             modifier = Modifier.fillMaxWidth().height(48.dp),
                                         ) {
-                                            Text("এখনই জয়েন করুন ও আনলক করুন", style = MaterialTheme.typography.labelLarge)
+                                            Text(arenaStr("এখনই জয়েন করুন ও আনলক করুন", "Join Now & Unlock"), style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                 }
@@ -711,7 +716,10 @@ fun MatchDetailScreen(
                                                 LivePulseDot(color = Color(0xFF34D399), modifier = Modifier.size(6.dp))
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(
-                                                    text = "স্লট #${myRegistration?.slotNumber ?: 1} · ROOM UNLOCKED",
+                                                    text = arenaStr(
+                                                        "স্লট #${myRegistration?.slotNumber ?: 1} · ROOM UNLOCKED",
+                                                        "SLOT #${myRegistration?.slotNumber ?: 1} · ROOM UNLOCKED",
+                                                    ),
                                                     color = champagneGold,
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontFamily = JetBrainsMonoFamily,
@@ -721,7 +729,7 @@ fun MatchDetailScreen(
                                                 )
                                             }
                                             Text(
-                                                text = "কাস্টম রুম ক্রেডেনশিয়ালস",
+                                                text = arenaStr("কাস্টম রুম ক্রেডেনশিয়ালস", "Custom Room Credentials"),
                                                 color = Color.White,
                                                 style = MaterialTheme.typography.titleSmall.copy(fontFamily = ChakraPetchFamily),
                                             )
@@ -743,7 +751,10 @@ fun MatchDetailScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             Text(
-                                                text = "ম্যাচ স্টার্ট হওয়ার ৫ মিনিট আগে রুম আইডি ও পাসওয়ার্ড পেয়ে যাবেন।",
+                                                text = arenaStr(
+                                                    "ম্যাচ স্টার্ট হওয়ার ৫ মিনিট আগে রুম আইডি ও পাসওয়ার্ড পেয়ে যাবেন।",
+                                                    "Room ID & Password will unlock 5 minutes before match start.",
+                                                ),
                                                 color = Color(0xFFA7F3D0),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 modifier = Modifier.padding(12.dp),
@@ -858,9 +869,13 @@ fun MatchDetailScreen(
                                                 )
                                                 Spacer(Modifier.width(12.dp))
                                                 Column {
-                                                    Text("ম্যাচ গাইড ভিডিও দেখুন", color = primaryInk, style = MaterialTheme.typography.titleSmall)
+                                                    Text(arenaStr("ম্যাচ গাইড ভিডিও দেখুন", "Watch Match Guide Video"), color = primaryInk, style = MaterialTheme.typography.titleSmall)
                                                     Text(
-                                                        text = if (matchGuideVideoUrl.isNotBlank()) "YouTube-এ ম্যাচ জয়েন ও কাস্টম রুম গাইড" else "কাস্টম রুম ও ম্যাচ জয়েন করার নিয়ম",
+                                                        text = if (matchGuideVideoUrl.isNotBlank()) {
+                                                            arenaStr("YouTube-এ ম্যাচ জয়েন ও কাস্টম রুম গাইড", "Match Join & Custom Room Guide on YouTube")
+                                                        } else {
+                                                            arenaStr("কাস্টম রুম ও ম্যাচ জয়েন করার নিয়ম", "How to join Custom Rooms & Matches")
+                                                        },
                                                         color = secondaryInk,
                                                         style = MaterialTheme.typography.labelSmall,
                                                     )
@@ -882,7 +897,10 @@ fun MatchDetailScreen(
                                                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color(0xFFF87171), modifier = Modifier.size(16.dp))
                                                     Spacer(Modifier.width(8.dp))
                                                     Text(
-                                                        text = "আপনি এখনো ম্যাচে জয়েন করেননি। ম্যাচে জয়েন না করলে পাসওয়ার্ড দেখতে পারবেন না।",
+                                                        text = arenaStr(
+                                                            "আপনি এখনো ম্যাচে জয়েন করেননি। ম্যাচে জয়েন না করলে পাসওয়ার্ড দেখতে পারবেন না।",
+                                                            "You haven't joined this match yet. Join to view the room password.",
+                                                        ),
                                                         color = Color(0xFFF87171),
                                                         style = MaterialTheme.typography.labelSmall,
                                                     )
@@ -956,13 +974,13 @@ fun MatchDetailScreen(
                                         Icon(Icons.Rounded.Groups, contentDescription = null, tint = ArenaOrange, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = "অংশগ্রহণকারী ($displayJoinedCount/${tournament.maxSlots})",
+                                            text = arenaStr("অংশগ্রহণকারী ($displayJoinedCount/${tournament.maxSlots})", "Participants ($displayJoinedCount/${tournament.maxSlots})"),
                                             color = primaryInk,
                                             style = MaterialTheme.typography.titleSmall,
                                         )
                                     }
                                     Text(
-                                        text = if (remainingSpots == 0L) "পূর্ণ" else "$remainingSpots জন বাকি",
+                                        text = if (remainingSpots == 0L) arenaStr("পূর্ণ", "FULL") else arenaStr("$remainingSpots জন বাকি", "$remainingSpots Left"),
                                         color = if (remainingSpots == 0L) Color(0xFFF87171) else if (isDark) Color(0xFF34D399) else Color(0xFF047857),
                                         style = MaterialTheme.typography.labelMedium,
                                     )
@@ -997,17 +1015,20 @@ fun MatchDetailScreen(
                                             .background(Color(0xFF3F131B)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(Icons.Rounded.Lock, contentDescription = "প্লেয়ার লিস্ট লক করা", tint = Color(0xFFF87171), modifier = Modifier.size(26.dp))
+                                        Icon(Icons.Rounded.Lock, contentDescription = arenaStr("প্লেয়ার লিস্ট লক করা", "Player roster locked"), tint = Color(0xFFF87171), modifier = Modifier.size(26.dp))
                                     }
                                     Text(
-                                        text = "আপনি এখনো ম্যাচে জয়েন করেননি।",
+                                        text = arenaStr("আপনি এখনো ম্যাচে জয়েন করেননি।", "You haven't joined this match yet."),
                                         color = Color(0xFFF87171),
                                         style = MaterialTheme.typography.titleMedium,
                                         textAlign = TextAlign.Center,
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Text(
-                                        text = "ম্যাচে জয়েন না করলে পাসওয়ার্ড দেখতে পারবেন না। শুধুমাত্র জয়েন করা প্লেয়াররাই রুম আইডি, পাসওয়ার্ড ও প্লেয়ার লিস্ট দেখতে পারবেন।",
+                                        text = arenaStr(
+                                            "ম্যাচে জয়েন না করলে পাসওয়ার্ড দেখতে পারবেন না। শুধুমাত্র জয়েন করা প্লেয়াররাই রুম আইডি, পাসওয়ার্ড ও প্লেয়ার লিস্ট দেখতে পারবেন।",
+                                            "Only joined players can unlock Room ID, Password, and the full participant list.",
+                                        ),
                                         color = Color(0xFFCBD5E1),
                                         style = MaterialTheme.typography.bodySmall,
                                         textAlign = TextAlign.Center,
@@ -1019,7 +1040,7 @@ fun MatchDetailScreen(
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5500)),
                                             modifier = Modifier.fillMaxWidth().height(48.dp),
                                         ) {
-                                            Text("এখনই জয়েন করুন", style = MaterialTheme.typography.labelLarge)
+                                            Text(arenaStr("এখনই জয়েন করুন", "Join Now"), style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                 }
@@ -1040,12 +1061,12 @@ fun MatchDetailScreen(
                                 ) {
                                     Icon(Icons.Rounded.Groups, contentDescription = null, tint = secondaryInk, modifier = Modifier.size(46.dp))
                                     Text(
-                                        text = if (isCompleted) "এই ম্যাচে কোনো প্লেয়ারের এন্ট্রি নেই" else "এখনো কোনো প্লেয়ার জয়েন করেনি",
+                                        text = if (isCompleted) arenaStr("এই ম্যাচে কোনো প্লেয়ারের এন্ট্রি নেই", "No Player Entries") else arenaStr("এখনো কোনো প্লেয়ার জয়েন করেনি", "No Players Joined Yet"),
                                         color = primaryInk,
                                         style = MaterialTheme.typography.titleMedium,
                                     )
                                     Text(
-                                        text = if (isCompleted) "ফাইনাল প্লেয়ার রোস্টার পাওয়া যায়নি।" else "প্রথম প্লেয়ার হিসেবে এই ম্যাচে রেজিস্ট্রেশন করুন!",
+                                        text = if (isCompleted) arenaStr("ফাইনাল প্লেয়ার রোস্টার পাওয়া যায়নি।", "Final player roster unavailable.") else arenaStr("প্রথম প্লেয়ার হিসেবে এই ম্যাচে রেজিস্ট্রেশন করুন!", "Be the first player to register for this match!"),
                                         color = secondaryInk,
                                         style = MaterialTheme.typography.bodySmall,
                                         textAlign = TextAlign.Center,
@@ -1133,16 +1154,18 @@ fun MatchDetailScreen(
                                 LiveMatchCountdownPill(
                                     startAtMillis = tournament.startAtMillis,
                                     status = tournament.parsedStatus,
-                                    nowMillis = nowMillis,
                                 )
                                 Spacer(Modifier.height(4.dp))
                             }
                             Text(
                                 text = when {
-                                    alreadyJoined -> "আপনার স্লট #${myRegistration?.slotNumber ?: 1} নিশ্চিত হয়েছে"
-                                    tournament.parsedStatus == TournamentStatus.PLAYING -> "ম্যাচ চলছে · রেজিস্ট্রেশন বন্ধ"
-                                    remainingSpots == 0L -> "রুম পূর্ণ"
-                                    else -> "$remainingSpots টি সিট খালি"
+                                    alreadyJoined -> arenaStr(
+                                        "আপনার স্লট #${myRegistration?.slotNumber ?: 1} নিশ্চিত হয়েছে",
+                                        "Your Slot #${myRegistration?.slotNumber ?: 1} is Confirmed",
+                                    )
+                                    tournament.parsedStatus == TournamentStatus.PLAYING -> arenaStr("ম্যাচ চলছে · রেজিস্ট্রেশন বন্ধ", "Match Live · Registration Closed")
+                                    remainingSpots == 0L -> arenaStr("রুম পূর্ণ", "Room Full")
+                                    else -> arenaStr("$remainingSpots টি সিট খালি", "$remainingSpots Slot(s) Open")
                                 },
                                 color = when {
                                     alreadyJoined -> Color(0xFFFDE68A)
@@ -1170,13 +1193,13 @@ fun MatchDetailScreen(
                             if (alreadyJoined) {
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFFFDE68A), modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("জয়েনড ✓", color = Color(0xFFFDE68A), style = MaterialTheme.typography.titleSmall)
+                                Text(arenaStr("জয়েনড ✓", "JOINED ✓"), color = Color(0xFFFDE68A), style = MaterialTheme.typography.titleSmall)
                             } else {
                                 Text(
                                     text = when {
-                                        tournament.isFull -> "সিট পূর্ণ"
-                                        tournament.parsedStatus == TournamentStatus.PLAYING -> "রেজিস্ট্রেশন বন্ধ"
-                                        else -> "জয়েন করুন"
+                                        tournament.isFull -> arenaStr("সিট পূর্ণ", "Slots Full")
+                                        tournament.parsedStatus == TournamentStatus.PLAYING -> arenaStr("রেজিস্ট্রেশন বন্ধ", "Closed")
+                                        else -> arenaStr("জয়েন করুন", "Join Match")
                                     },
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
@@ -1201,17 +1224,17 @@ fun MatchDetailScreen(
                 border = BorderStroke(1.dp, arenaColors.cardBorder),
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("ব্যাটল অ্যারেনা ম্যাচ গাইড", style = MaterialTheme.typography.titleLarge, color = ArenaOrange)
-                    Text("১. নিচের 'জয়েন করুন' বাটনে ট্যাপ করে আপনার সঠিক গেম আইডির নাম দিন।", style = MaterialTheme.typography.bodySmall)
-                    Text("২. কনফার্ম করার পর অংশগ্রহণকারী ট্যাব ও 'আমার জয়েন করা ম্যাচ' থেকে আপনার স্লট নম্বর দেখে নিন।", style = MaterialTheme.typography.bodySmall)
-                    Text("৩. ম্যাচ শুরুর ৫ মিনিট আগে রুম আইডি ও পাসওয়ার্ড এখানে আনলক হবে। অবশ্যই নিজস্ব স্লটে বসবেন!", style = MaterialTheme.typography.bodySmall)
-                    Text("৪. কোনো হ্যাকার বা নিয়ম ভঙ্গের অভিযোগ থাকলে স্ক্রিন রেকর্ডসহ ২৪/৭ সাপোর্টে যোগাযোগ করুন।", style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("ব্যাটল অ্যারেনা ম্যাচ গাইড", "Battle Arena Match Guide"), style = MaterialTheme.typography.titleLarge, color = ArenaOrange)
+                    Text(arenaStr("১. নিচের 'জয়েন করুন' বাটনে ট্যাপ করে আপনার সঠিক গেম আইডির নাম দিন।", "1. Tap 'Join Match' below and enter your exact Game ID Name."), style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("২. কনফার্ম করার পর অংশগ্রহণকারী ট্যাব ও 'আমার জয়েন করা ম্যাচ' থেকে আপনার স্লট নম্বর দেখে নিন।", "2. After joining, verify your Slot Number in Participants or 'My Joined Matches'."), style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("৩. ম্যাচ শুরুর ৫ মিনিট আগে রুম আইডি ও পাসওয়ার্ড এখানে আনলক হবে। অবশ্যই নিজস্ব স্লটে বসবেন!", "3. Room ID & Password unlock 5 minutes before kickoff. Stay strictly in your slot!"), style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("৪. কোনো হ্যাকার বা নিয়ম ভঙ্গের অভিযোগ থাকলে স্ক্রিন রেকর্ডসহ ২৪/৭ সাপোর্টে যোগাযোগ করুন।", "4. If you spot any hacker or rule violation, send screen recording to 24/7 Support."), style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = { showGuideDialog = false },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) { Text("বুঝেছি") }
+                    ) { Text(arenaStr("বুঝেছি", "Got It")) }
                 }
             }
         }
@@ -1379,10 +1402,13 @@ private fun SubmitProofDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = ArenaCyan, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("ম্যাচ বিজয়ের স্ক্রিনশট প্রুফ", style = MaterialTheme.typography.titleLarge, color = ArenaCyan)
+                    Text(arenaStr("ম্যাচ বিজয়ের স্ক্রিনশট প্রুফ", "Winner Screenshot Proof"), style = MaterialTheme.typography.titleLarge, color = ArenaCyan)
                 }
                 Text(
-                    text = "ম্যাচ: ${tournament.title} (#${tournament.matchCode})\nস্লট #$mySlotNumber · গেমার ট্যাগ: ${profile?.gamerTag ?: "PLAYER"}",
+                    text = arenaStr(
+                        "ম্যাচ: ${tournament.title} (#${tournament.matchCode})\nস্লট #$mySlotNumber · গেম আইডি নাম: ${profile?.gamerTag ?: "PLAYER"}",
+                        "Match: ${tournament.title} (#${tournament.matchCode})\nSlot #$mySlotNumber · Game ID: ${profile?.gamerTag ?: "PLAYER"}",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1390,7 +1416,7 @@ private fun SubmitProofDialog(
                 if (previewBitmap != null) {
                     Image(
                         bitmap = previewBitmap!!,
-                        contentDescription = "নির্বাচিত ম্যাচ স্ক্রিনশট",
+                        contentDescription = arenaStr("নির্বাচিত ম্যাচ স্ক্রিনশট", "Selected match screenshot"),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1421,9 +1447,9 @@ private fun SubmitProofDialog(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when {
-                            isProcessingImage -> "স্ক্রিনশট প্রসেস হচ্ছে..."
-                            selectedBase64.startsWith("data:image/") -> "স্ক্রিনশট পরিবর্তন করুন ✓"
-                            else -> "ফাইল / স্ক্রিনশট ফোল্ডার থেকে নিন"
+                            isProcessingImage -> arenaStr("স্ক্রিনশট প্রসেস হচ্ছে...", "Processing screenshot...")
+                            selectedBase64.startsWith("data:image/") -> arenaStr("স্ক্রিনশট পরিবর্তন করুন ✓", "Change Screenshot ✓")
+                            else -> arenaStr("ফাইল / স্ক্রিনশট ফোল্ডার থেকে নিন", "Choose from Files / Screenshots")
                         }
                     )
                 }
@@ -1450,7 +1476,7 @@ private fun SubmitProofDialog(
                 ) {
                     Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("গ্যালারি / ফটো পিকার থেকে নিন")
+                    Text(arenaStr("গ্যালারি / ফটো পিকার থেকে নিন", "Choose from Gallery / Photo Picker"))
                 }
 
                 if (!pickError.isNullOrBlank()) {
@@ -1464,7 +1490,7 @@ private fun SubmitProofDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(160) },
-                    label = { Text("নোট বা বিবরণ (ঐচ্ছিক)") },
+                    label = { Text(arenaStr("নোট বা বিবরণ (ঐচ্ছিক)", "Note or Details (Optional)")) },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().testTag("proof_note_input"),
                     maxLines = 3,
@@ -1479,7 +1505,7 @@ private fun SubmitProofDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).height(48.dp).testTag("cancel_proof_button"),
                     ) {
-                        Text("বাতিল")
+                        Text(arenaStr("বাতিল", "Cancel"))
                     }
                     Button(
                         onClick = {
@@ -1497,7 +1523,11 @@ private fun SubmitProofDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = ArenaCyan),
                         modifier = Modifier.weight(1f).height(48.dp).testTag("confirm_submit_proof_button"),
                     ) {
-                        Text(if (isUploading) "জমা হচ্ছে..." else "জমা দিন", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (isUploading) arenaStr("জমা হচ্ছে...", "Submitting...") else arenaStr("জমা দিন", "Submit"),
+                            color = Color.Black,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }
@@ -1725,7 +1755,7 @@ private fun ScoreboardParticipantCard(
                                 color = Color(0xFF10B981).copy(alpha = 0.18f),
                             ) {
                                 Text(
-                                    text = "আপনি",
+                                    text = arenaStr("আপনি", "YOU"),
                                     color = Color(0xFF10B981),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -1734,12 +1764,15 @@ private fun ScoreboardParticipantCard(
                         }
                     }
                     if (isCompleted) {
+                        val slotWord = arenaStr("স্লট", "Slot")
+                        val killWord = arenaStr("কিল", "Kills")
+                        val rankWord = arenaStr("র‍্যাংক", "Rank")
                         Text(
                             text = buildString {
-                                append("স্লট #${participant.slotNumber}")
-                                append(" · কিল ${participant.paidKills}")
+                                append("$slotWord #${participant.slotNumber}")
+                                append(" · $killWord ${participant.paidKills}")
                                 if (effectiveRank == 1) append(" · BOOYAH #1")
-                                else if (effectiveRank > 0) append(" · র‍্যাংক #$effectiveRank")
+                                else if (effectiveRank > 0) append(" · $rankWord #$effectiveRank")
                             },
                             color = secondaryInk,
                             style = MaterialTheme.typography.labelSmall,
@@ -1747,7 +1780,7 @@ private fun ScoreboardParticipantCard(
                     } else {
                         if (participant.teamNames.size > 1) {
                             Text(
-                                text = "টিম: ${participant.teamNames.joinToString(", ")}",
+                                text = arenaStr("টিম: ${participant.teamNames.joinToString(", ")}", "Team: ${participant.teamNames.joinToString(", ")}"),
                                 color = secondaryInk,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 2,
@@ -1756,9 +1789,15 @@ private fun ScoreboardParticipantCard(
                         }
                         Text(
                             text = if (participant.slotCount > 1) {
-                                "স্লট #${participant.slotNumber} · ${participant.slotCount}টি স্লট কনফার্মড"
+                                arenaStr(
+                                    "স্লট #${participant.slotNumber} · ${participant.slotCount}টি স্লট কনফার্মড",
+                                    "Slot #${participant.slotNumber} · ${participant.slotCount} Slots Confirmed",
+                                )
                             } else {
-                                "স্লট #${participant.slotNumber} কনফার্মড"
+                                arenaStr(
+                                    "স্লট #${participant.slotNumber} কনফার্মড",
+                                    "Slot #${participant.slotNumber} Confirmed",
+                                )
                             },
                             color = secondaryInk,
                             style = MaterialTheme.typography.labelSmall,
@@ -1786,7 +1825,7 @@ private fun ScoreboardParticipantCard(
                         )
                     }
                 } else {
-                    Icon(Icons.Rounded.Verified, contentDescription = "কনফার্মড", tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Verified, contentDescription = arenaStr("কনফার্মড", "Confirmed"), tint = Color(0xFF10B981), modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -1813,7 +1852,7 @@ private fun ScoreboardParticipantCard(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "${member.kills} কিল" + if (member.rank > 0) " · #${member.rank}" else "",
+                                text = "${member.kills} ${arenaStr("কিল", "K")}" + if (member.rank > 0) " · #${member.rank}" else "",
                                 color = secondaryInk,
                                 style = MaterialTheme.typography.labelSmall,
                             )
@@ -1831,7 +1870,7 @@ private fun ScoreboardParticipantCard(
                 }
             } else if (isCompleted && participant.teamNames.size > 1) {
                 Text(
-                    text = "টিম সদস্য: ${participant.teamNames.joinToString(" · ")}",
+                    text = arenaStr("টিম সদস্য: ${participant.teamNames.joinToString(" · ")}", "Members: ${participant.teamNames.joinToString(" · ")}"),
                     color = secondaryInk,
                     style = MaterialTheme.typography.labelSmall,
                 )

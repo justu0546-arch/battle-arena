@@ -11,6 +11,7 @@ import com.example.data.PreparedVideoReport
 import com.example.data.VideoReportRepository
 import com.example.data.model.ADMIN_EMAIL
 import com.example.data.model.ArenaNotification
+import com.example.data.model.ChallengePrivateMessage
 import com.example.data.model.IncomingPayment
 import com.example.data.model.LeaderboardEntry
 import com.example.data.model.MatchDeal
@@ -27,6 +28,7 @@ import com.example.data.model.PaymentVerificationMode
 import com.example.data.model.PlayerReport
 import com.example.data.model.PlayerReportStatus
 import com.example.data.model.PlayerSettlementInput
+import com.example.data.model.PublicUsernameEntry
 import com.example.data.model.RecentWin
 import com.example.data.model.SquadMemberResult
 import com.example.data.model.SupportMessage
@@ -48,7 +50,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -170,10 +174,37 @@ class ArenaViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
 
     val matchDealsState: StateFlow<UiState<List<MatchDeal>>> =
-        matchDealRepository.observeMatchDeals(currentUserId)
+        matchDealRepository.observeMyMatchDeals(currentUserId)
             .map<List<MatchDeal>, UiState<List<MatchDeal>>> { UiState.Success(it) }
             .catch { e -> handleStreamError("matchDeals", e)?.let { emit(UiState.Error(it)) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Loading)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val adminMatchDealsState: StateFlow<UiState<List<MatchDeal>>> =
+        hasAdminAccess.flatMapLatest { allowed ->
+            if (allowed) matchDealRepository.observeAllMatchDealsForAdmin() else flowOf(emptyList())
+        }
+            .map<List<MatchDeal>, UiState<List<MatchDeal>>> { UiState.Success(it) }
+            .catch { e -> handleStreamError("adminMatchDeals", e)?.let { emit(UiState.Error(it)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
+
+    private val _activePrivateDealId = MutableStateFlow<String?>(null)
+
+    fun selectPrivateDeal(dealId: String?) {
+        _activePrivateDealId.value = dealId?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val privateDealMessagesState: StateFlow<UiState<List<ChallengePrivateMessage>>> =
+        _activePrivateDealId.flatMapLatest { dealId ->
+            if (dealId.isNullOrBlank()) {
+                flowOf(UiState.Success(emptyList()))
+            } else {
+                matchDealRepository.observePrivateDealMessages(dealId)
+                    .map<List<ChallengePrivateMessage>, UiState<List<ChallengePrivateMessage>>> { UiState.Success(it) }
+                    .catch { e -> handleStreamError("privateDealMsgs_$dealId", e)?.let { emit(UiState.Error(it)) } }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
 
     private val _dealCredentialsMap = MutableStateFlow<Map<String, MatchDealRoomCredentials>>(emptyMap())
     val dealCredentialsMap: StateFlow<Map<String, MatchDealRoomCredentials>> = _dealCredentialsMap.asStateFlow()
@@ -321,11 +352,15 @@ class ArenaViewModel(
         }
             .flatMapLatest { matchId ->
                 if (matchId.isNullOrBlank()) {
-                    flowOf(UiState.Success(emptyList()))
+                    flowOf<UiState<List<MatchParticipant>>>(UiState.Success(emptyList()))
                 } else {
-                    repository.observeMatchParticipants(currentUserId, matchId)
-                        .map<List<MatchParticipant>, UiState<List<MatchParticipant>>> { UiState.Success(it) }
-                        .catch { e -> handleStreamError("admin_participants_$matchId", e)?.let { emit(UiState.Error(it)) } }
+                    flow<UiState<List<MatchParticipant>>> {
+                        emit(UiState.Loading)
+                        emitAll(
+                            repository.observeMatchParticipants(currentUserId, matchId)
+                                .map<List<MatchParticipant>, UiState<List<MatchParticipant>>> { UiState.Success(it) }
+                        )
+                    }.catch { e -> handleStreamError("admin_participants_$matchId", e)?.let { emit(UiState.Error(it)) } }
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT), UiState.Success(emptyList()))
@@ -406,35 +441,77 @@ class ArenaViewModel(
         }
     }
 
-    fun createMatchDeal(
+    suspend fun searchUsernames(query: String): List<PublicUsernameEntry> =
+        matchDealRepository.searchPublicUsernames(query, currentUserId).getOrDefault(emptyList())
+
+    fun sendPrivateDealMessage(
+        dealId: String,
+        playerTag: String,
+        message: String,
+        onDone: () -> Unit = {},
+    ) {
+        val role = when {
+            isPrimaryAdmin -> "OWNER"
+            isModerator.value -> "MOD"
+            else -> "PLAYER"
+        }
+        viewModelScope.launch {
+            matchDealRepository.sendPrivateDealMessage(dealId, playerTag, message, role)
+                .onSuccess { onDone() }
+                .onFailure { err -> _messages.emit(err.message ?: "প্রাইভেট মেসেজ পাঠানো যায়নি।") }
+        }
+    }
+
+    fun sendUsernameChallenge(
         profile: UserProfile,
+        targetGamerTag: String,
         gameCategory: String,
         modeLabel: String,
         mapName: String,
         entryFee: Long,
         rulesNote: String,
         scheduleLabel: String,
-        targetOpponentTag: String = "",
         onDone: () -> Unit = {},
-    ) = runMutation("নতুন ম্যাচ চ্যালেঞ্জ ডিল বোর্ডে পোস্ট হয়েছে! দুজন অ্যাপ্রুভ করলে তবেই টাকা কাটবে।", onDone) {
-        matchDealRepository.createMatchDeal(
+    ) = runMutation("$targetGamerTag-কে প্রাইভেট ১v১ চ্যালেঞ্জ পাঠানো হয়েছে!", onDone) {
+        matchDealRepository.sendUsernameChallenge(
             profile = profile,
+            targetGamerTag = targetGamerTag,
             gameCategory = gameCategory,
             modeLabel = modeLabel,
             mapName = mapName,
             entryFee = entryFee,
             rulesNote = rulesNote,
             scheduleLabel = scheduleLabel,
-            targetOpponentTag = targetOpponentTag,
         ).map { }
     }
 
-    fun joinDealForNegotiation(
+    fun respondToChallengeInvite(
         profile: UserProfile,
         deal: MatchDeal,
-        onDone: () -> Unit = {},
-    ) = runMutation("চ্যালেঞ্জ নেওয়া হয়েছে! এখন দুজন মিলে কাস্টমাইজ করে অ্যাপ্রুভ করুন।", onDone) {
-        matchDealRepository.joinDealForNegotiation(profile, deal.id).map { }
+        accept: Boolean,
+        onAcceptedOpenRoom: (String) -> Unit = {},
+        onDeclined: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                matchDealRepository.respondToChallengeInvite(profile, deal.id, accept)
+                    .onSuccess { enteredRoom ->
+                        if (enteredRoom) {
+                            _messages.emit("চ্যালেঞ্জ গ্রহণ হয়েছে! প্রাইভেট রুম #${deal.dealCode} খোলা হয়েছে।")
+                            onAcceptedOpenRoom(deal.id)
+                        } else {
+                            _messages.emit("ইনভাইট বাতিল করা হয়েছে।")
+                            onDeclined()
+                        }
+                    }
+                    .onFailure { err ->
+                        _messages.emit(err.message ?: "ইনভাইট আপডেট করা যায়নি।")
+                    }
+            } finally {
+                _isBusy.value = false
+            }
+        }
     }
 
     fun updateDealTerms(
@@ -446,7 +523,7 @@ class ArenaViewModel(
         rulesNote: String,
         scheduleLabel: String,
         onDone: () -> Unit = {},
-    ) = runMutation("ডিল আপডেট হয়েছে! দুজনকে আবার অ্যাপ্রুভ করতে হবে।", onDone) {
+    ) = runMutation("ম্যাচ সেটিংস আপডেট হয়েছে! দুজনকে আবার কনফার্ম করতে হবে।", onDone) {
         matchDealRepository.updateDealTerms(
             dealId = deal.id,
             gameCategory = gameCategory,
@@ -468,9 +545,9 @@ class ArenaViewModel(
                 matchDealRepository.approveDealTerms(deal.id)
                     .onSuccess { finalized ->
                         if (finalized) {
-                            _messages.emit("ডিল #${deal.dealCode} কনফার্ম! দুজনের টাকা কেটে অ্যাডমিনের কাছে পাঠানো হয়েছে।")
+                            _messages.emit("ম্যাচ #${deal.dealCode} ক্রিয়েট হয়েছে! দুজনের অ্যাকাউন্ট থেকে টাকা কাটা হয়েছে ও অ্যাডমিনের কাছে পাসওয়ার্ড নোটিফিকেশন গেছে।")
                         } else {
-                            _messages.emit("আপনার সম্মতি সেভ হয়েছে! অপোনেন্ট অ্যাপ্রুভ করলেই দুজনের টাকা কেটে জয়েন হবে।")
+                            _messages.emit("আপনার সম্মতি সেভ হয়েছে! অপোনেন্ট কনফার্ম করলেই দুজনের টাকা কেটে ম্যাচ লক হবে।")
                         }
                         onDone()
                     }
@@ -481,18 +558,6 @@ class ArenaViewModel(
                 _isBusy.value = false
             }
         }
-    }
-
-    fun cancelOpenMatchDeal(
-        profile: UserProfile,
-        deal: MatchDeal,
-        onDone: () -> Unit = {},
-    ) = runMutation(
-        if (deal.hasLegacyCreatorEscrow) "ডিল #${deal.dealCode} বাতিল ও ৳${deal.entryFee} রিফান্ড হয়েছে।"
-        else "ডিল #${deal.dealCode} বাতিল করা হয়েছে।",
-        onDone,
-    ) {
-        matchDealRepository.cancelOpenMatchDeal(profile, deal.id)
     }
 
     fun adminApproveAndFixDeal(
@@ -949,6 +1014,16 @@ class ArenaViewModel(
         runMutation("${winner.gamerTag} কে ৳$prizeAmount পুরস্কার দেওয়া হয়েছে!", onDone) {
             repository.adminAwardWinner(tournament, winner, prizeAmount)
         }
+
+    fun adminAwardTournamentWinnerDirect(
+        tournament: Tournament,
+        winner: UserProfile,
+        prizeAmount: Long,
+        kills: Long = 0L,
+        onDone: () -> Unit = {},
+    ) = runMutation("${winner.gamerTag} কে ৳$prizeAmount উইনিং প্রাইজ দেওয়া হয়েছে ও ম্যাচ সম্পন্ন হয়েছে!", onDone) {
+        repository.adminAwardTournamentWinnerDirect(tournament, winner, prizeAmount, kills)
+    }
 
     fun adminSavePaymentConfig(
         bkashNumber: String,

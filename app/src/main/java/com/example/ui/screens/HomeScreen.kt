@@ -75,6 +75,12 @@ import androidx.compose.ui.window.Dialog
 import kotlin.math.absoluteValue
 import com.example.R
 import com.example.data.ArenaCatalog
+import com.example.data.ArenaCatalog.localizedBadge
+import com.example.data.ArenaCatalog.localizedCtaLabel
+import com.example.data.ArenaCatalog.localizedSubtitle
+import com.example.data.ArenaCatalog.localizedTitle
+import com.example.data.LocalArenaLanguage
+import com.example.data.arenaStr
 import com.example.data.model.RecentWin
 import com.example.data.model.Tournament
 import com.example.data.model.TournamentStatus
@@ -124,6 +130,7 @@ fun HomeScreen(
     onOpenAdmin: () -> Unit,
 ) {
     val arenaColors = LocalArenaColors.current
+    val lang = LocalArenaLanguage.current
     val heroSlides = ArenaCatalog.heroSlides
     val slideCount = heroSlides.size.coerceAtLeast(1)
     val virtualPageCount = slideCount * 400
@@ -290,10 +297,13 @@ fun HomeScreen(
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("অ্যাডমিন কন্ট্রোল প্যানেল", style = MaterialTheme.typography.labelLarge, color = ArenaOrange)
+                                Text(arenaStr("অ্যাডমিন কন্ট্রোল প্যানেল", "Admin Control Panel"), style = MaterialTheme.typography.labelLarge, color = ArenaOrange)
                                 Text(
-                                    text = if (pendingRequestsCount > 0) "$pendingRequestsCount টি পেন্ডিং রিকোয়েস্ট · পরিচালনা করুন"
-                                    else "প্লেয়ার ব্যালেন্স, ম্যাচ ও রুম পরিচালনা করুন",
+                                    text = if (pendingRequestsCount > 0) {
+                                        arenaStr("$pendingRequestsCount টি পেন্ডিং রিকোয়েস্ট · পরিচালনা করুন", "$pendingRequestsCount Pending Request(s) · Manage")
+                                    } else {
+                                        arenaStr("প্লেয়ার ব্যালেন্স, ম্যাচ ও রুম পরিচালনা করুন", "Manage player wallets, matches & rooms")
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -419,7 +429,7 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        text = "ম্যাচ ডিল ও গ্লোবাল চ্যাট",
+                                        text = arenaStr("ম্যাচ ডিল ও গ্লোবাল চ্যাট", "Match Deal & Global Chat"),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -440,7 +450,7 @@ fun HomeScreen(
                                         ) {
                                             LivePulseDot(color = if (openDealsCount > 0) ArenaGold else ArenaCyan)
                                             Text(
-                                                text = if (openDealsCount > 0) "$openDealsCount ওপেন" else "লাইভ",
+                                                text = if (openDealsCount > 0) arenaStr("$openDealsCount ওপেন", "$openDealsCount OPEN") else arenaStr("লাইভ", "LIVE"),
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                                                 color = if (openDealsCount > 0) ArenaGold else ArenaCyan,
                                                 maxLines = 1,
@@ -449,7 +459,10 @@ fun HomeScreen(
                                     }
                                 }
                                 Text(
-                                    text = "প্লেয়ারদের সাথে কথা বলুন ও 1v1 / স্কোয়াড ডিল করুন",
+                                    text = arenaStr(
+                                        "প্লেয়ারদের সাথে কথা বলুন ও 1v1 / স্কোয়াড ডিল করুন",
+                                        "Chat with players & challenge 1v1 / squad deals",
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -465,7 +478,7 @@ fun HomeScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = "ম্যাচ ডিল খুলুন",
+                                        contentDescription = arenaStr("ম্যাচ ডিল খুলুন", "Open Match Deal"),
                                         tint = ArenaCyan,
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -496,12 +509,15 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Videocam,
-                            contentDescription = "ভিডিও রিপোর্ট",
+                            contentDescription = arenaStr("ভিডিও রিপোর্ট", "Video Report"),
                             tint = Color(0xFFEF4444),
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "হ্যাক বা ফাউল রিপোর্ট (সর্বোচ্চ ১৫ সেকেন্ড ভিডিও)",
+                            text = arenaStr(
+                                "হ্যাক বা ফাউল রিপোর্ট (সর্বোচ্চ ১৫ সেকেন্ড ভিডিও)",
+                                "Hack or Foul Report (Max 15s Video)",
+                            ),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -509,7 +525,7 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "রিপোর্ট",
+                            text = arenaStr("রিপোর্ট", "REPORT"),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = Color(0xFFEF4444),
                         )
@@ -554,8 +570,8 @@ fun HomeScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 ArenaLocalImage(
                                     resId = slide.bannerResId,
-                                    contentDescription = slide.title,
-                                    decodeSizePx = 420,
+                                    contentDescription = slide.localizedTitle(lang),
+                                    decodeSizePx = 720,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 Box(
@@ -586,7 +602,7 @@ fun HomeScreen(
                                         LivePulseDot(color = ArenaOrange, modifier = Modifier.size(6.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = slide.badge,
+                                            text = slide.localizedBadge(lang),
                                             color = Color.White,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 10.sp,
@@ -610,7 +626,7 @@ fun HomeScreen(
                                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            text = slide.ctaLabel,
+                                            text = slide.localizedCtaLabel(lang),
                                             color = Color.White,
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         )
@@ -624,7 +640,7 @@ fun HomeScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Text(
-                                        text = slide.title,
+                                        text = slide.localizedTitle(lang),
                                         color = Color.White,
                                         style = MaterialTheme.typography.titleLarge.copy(
                                             fontWeight = FontWeight.ExtraBold,
@@ -634,7 +650,7 @@ fun HomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = slide.subtitle,
+                                        text = slide.localizedSubtitle(lang),
                                         color = Color(0xFFE2E8F0),
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 2,
@@ -643,9 +659,9 @@ fun HomeScreen(
                                     if (actualIndex == 0) {
                                         Spacer(Modifier.height(2.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            HeroMethodPill("বিকাশ", BkashPink)
-                                            HeroMethodPill("নগদ", NagadOrange)
-                                            HeroMethodPill("রকেট", RocketPurple)
+                                            HeroMethodPill(arenaStr("বিকাশ", "bKash"), BkashPink)
+                                            HeroMethodPill(arenaStr("নগদ", "Nagad"), NagadOrange)
+                                            HeroMethodPill(arenaStr("রকেট", "Rocket"), RocketPurple)
                                         }
                                     }
                                 }
@@ -702,7 +718,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "মোড বেছে জয়েন করুন",
+                        text = arenaStr("মোড বেছে জয়েন করুন", "Pick a mode & join"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -725,7 +741,7 @@ fun HomeScreen(
                         ArenaLocalImage(
                             resId = R.drawable.img_ff_matches_banner,
                             contentDescription = "Free Fire Matches",
-                            decodeSizePx = 384,
+                            decodeSizePx = 720,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Box(
@@ -756,7 +772,7 @@ fun HomeScreen(
                                 ArenaLocalImage(
                                     resId = R.drawable.img_mode_br_solo,
                                     contentDescription = "Free Fire icon",
-                                    decodeSizePx = 192,
+                                    decodeSizePx = 256,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -792,7 +808,11 @@ fun HomeScreen(
                                             )
                                             Spacer(Modifier.width(6.dp))
                                             Text(
-                                                text = if (ffLiveCount > 0) "৯ মোড · $ffLiveCount লাইভ" else "৯ মোড",
+                                                text = if (ffLiveCount > 0) {
+                                                    arenaStr("৯ মোড · $ffLiveCount লাইভ", "9 Modes · $ffLiveCount Live")
+                                                } else {
+                                                    arenaStr("৯ মোড", "9 Modes")
+                                                },
                                                 color = Color.White,
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontSize = 11.sp,
@@ -807,7 +827,7 @@ fun HomeScreen(
                                         border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.5f)),
                                     ) {
                                         Text(
-                                            text = "প্রবেশ →",
+                                            text = arenaStr("প্রবেশ →", "Enter →"),
                                             color = ArenaCyan,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 10.sp,
@@ -839,7 +859,7 @@ fun HomeScreen(
                         ArenaLocalImage(
                             resId = R.drawable.img_efootball_banner,
                             contentDescription = "eFootball",
-                            decodeSizePx = 384,
+                            decodeSizePx = 720,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Box(
@@ -870,7 +890,7 @@ fun HomeScreen(
                                 ArenaLocalImage(
                                     resId = R.drawable.img_efootball_banner,
                                     contentDescription = "eFootball icon",
-                                    decodeSizePx = 192,
+                                    decodeSizePx = 256,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -904,7 +924,11 @@ fun HomeScreen(
                                             )
                                             Spacer(Modifier.width(6.dp))
                                             Text(
-                                                text = if (efLiveCount > 0) "২ মোড · $efLiveCount লাইভ" else "২ মোড",
+                                                text = if (efLiveCount > 0) {
+                                                    arenaStr("২ মোড · $efLiveCount লাইভ", "2 Modes · $efLiveCount Live")
+                                                } else {
+                                                    arenaStr("২ মোড", "2 Modes")
+                                                },
                                                 color = Color.White,
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontSize = 11.sp,
@@ -919,7 +943,7 @@ fun HomeScreen(
                                         border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.5f)),
                                     ) {
                                         Text(
-                                            text = "প্রবেশ →",
+                                            text = arenaStr("প্রবেশ →", "Enter →"),
                                             color = ArenaCyan,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontSize = 10.sp,
@@ -944,7 +968,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.WorkspacePremium,
-                            contentDescription = "সাম্প্রতিক বিজয়ী",
+                            contentDescription = arenaStr("সাম্প্রতিক বিজয়ী", "Recent Champions"),
                             tint = arenaColors.accentGold,
                             modifier = Modifier.size(20.dp),
                         )
@@ -1015,8 +1039,8 @@ fun HomeScreen(
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("এখনো কোনো বিজয়ী নেই", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                    Text("যাচাইকৃত ম্যাচ পেআউট এখানে লাইভ দেখা যাবে!", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(arenaStr("এখনো কোনো বিজয়ী নেই", "No Champions Yet"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(arenaStr("যাচাইকৃত ম্যাচ পেআউট এখানে লাইভ দেখা যাবে!", "Verified match payouts will stream live here!"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -1062,7 +1086,7 @@ fun HomeScreen(
                                                     color = arenaColors.accentGold.copy(alpha = 0.18f),
                                                 ) {
                                                     Text(
-                                                        text = "#১ বিজয়ী",
+                                                        text = arenaStr("#১ বিজয়ী", "#1 WINNER"),
                                                         color = arenaColors.accentGold,
                                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
@@ -1070,7 +1094,7 @@ fun HomeScreen(
                                                 }
                                             }
                                             Text(
-                                                text = "জয় ৳${win.amount}",
+                                                text = arenaStr("জয় ৳${win.amount}", "Won ৳${win.amount}"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = arenaColors.accentGreen,
                                                 fontWeight = FontWeight.Bold,
@@ -1141,11 +1165,11 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("ডিপোজিট ও উইথড্র গাইড", style = MaterialTheme.typography.titleLarge, color = ArenaOrange)
-                    Text("১. ওয়ালেট → টাকা যোগ করুন অপশনে গিয়ে কমপক্ষে ৳৫০ বা বেশি অ্যামাউন্ট লিখুন।", style = MaterialTheme.typography.bodySmall)
-                    Text("২. বিকাশ, নগদ বা রকেট বেছে নিয়ে অ্যাডমিন নাম্বার কপি করে Send Money করুন।", style = MaterialTheme.typography.bodySmall)
-                    Text("৩. Transaction ID (TrxID) দিয়ে সাবমিট করলে অ্যাডমিন যাচাই করে ডিপোজিট ব্যালেন্স যুক্ত করবে।", style = MaterialTheme.typography.bodySmall)
-                    Text("৪. ডিপোজিট টাকা শুধুমাত্র ম্যাচ জয়েন করার জন্য। ম্যাচ জিতলে উইনিং টাকা থেকে কমপক্ষে ৳১০০ হলে উইথড্র দিতে পারবেন।", style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("ডিপোজিট ও উইথড্র গাইড", "Deposit & Withdraw Guide"), style = MaterialTheme.typography.titleLarge, color = ArenaOrange)
+                    Text(arenaStr("১. ওয়ালেট → টাকা যোগ করুন অপশনে গিয়ে কমপক্ষে ৳৫০ বা বেশি অ্যামাউন্ট লিখুন।", "1. Open Wallet → Add Money and enter ৳50 or more."), style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("২. বিকাশ, নগদ বা রকেট বেছে নিয়ে অ্যাডমিন নাম্বার কপি করে Send Money করুন।", "2. Select bKash, Nagad or Rocket, copy the admin number & Send Money."), style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("৩. Transaction ID (TrxID) দিয়ে সাবমিট করলে অ্যাডমিন যাচাই করে ডিপোজিট ব্যালেন্স যুক্ত করবে।", "3. Submit your Transaction ID (TrxID); once verified, your Deposit balance is credited."), style = MaterialTheme.typography.bodySmall)
+                    Text(arenaStr("৪. ডিপোজিট টাকা শুধুমাত্র ম্যাচ জয়েন করার জন্য। ম্যাচ জিতলে উইনিং টাকা থেকে কমপক্ষে ৳১০০ হলে উইথড্র দিতে পারবেন।", "4. Deposit balance is for match entries. Winnings can be withdrawn starting at ৳100."), style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(4.dp))
                     Button(
                         onClick = {
@@ -1156,7 +1180,7 @@ fun HomeScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
-                        Text("আমার ওয়ালেট খুলুন")
+                        Text(arenaStr("আমার ওয়ালেট খুলুন", "Open My Wallet"))
                     }
                 }
             }

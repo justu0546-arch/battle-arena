@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +70,7 @@ import com.example.data.model.MatchParticipant
 import com.example.data.model.PlayerSettlementInput
 import com.example.data.model.SquadMemberResult
 import com.example.data.model.Tournament
+import com.example.data.model.UserProfile
 import com.example.ui.theme.ArenaCyan
 import com.example.ui.theme.ArenaGold
 import com.example.ui.theme.ArenaOrange
@@ -89,8 +91,11 @@ private enum class SimpleSettlementFilter(val labelBn: String) {
 internal fun AdminBulkSettlementDialog(
     tournament: Tournament,
     participants: List<MatchParticipant>,
+    allUsers: List<UserProfile> = emptyList(),
+    isLoadingParticipants: Boolean = false,
     isBusy: Boolean,
     onPaySingle: (MatchParticipant, Long, Long?, Int, Long, List<SquadMemberResult>, () -> Unit) -> Unit,
+    onAwardDirectWinner: (UserProfile, Long, Long, () -> Unit) -> Unit = { _, _, _, _ -> },
     onMarkCompleted: () -> Unit,
     onSettle: (List<PlayerSettlementInput>) -> Unit,
     onDismiss: () -> Unit,
@@ -300,10 +305,27 @@ internal fun AdminBulkSettlementDialog(
                 }
                 HorizontalDivider(color = arenaColors.cardBorder)
 
-                if (joinedParticipants.isEmpty()) {
+                if (isLoadingParticipants && joinedParticipants.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(color = ArenaOrange, modifier = Modifier.size(32.dp))
+                        Text(
+                            text = "ম্যাচের প্লেয়ার তালিকা লোড হচ্ছে...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else if (joinedParticipants.isEmpty()) {
                     NoJoinedParticipantsContent(
                         tournament = tournament,
+                        allUsers = allUsers,
                         isBusy = isBusy,
+                        onAwardDirectWinner = onAwardDirectWinner,
                         onMarkCompleted = onMarkCompleted,
                         onDismiss = onDismiss,
                     )
@@ -805,14 +827,25 @@ internal fun AdminBulkSettlementDialog(
                                                 Surface(
                                                     onClick = { expandedCustomMap[p.userId] = !showCustom },
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = if (rowTotal > 0L) arenaColors.accentGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                                                    modifier = Modifier.width(56.dp).heightIn(min = 48.dp),
+                                                    color = if (rowTotal > 0L) arenaColors.accentGreen.copy(alpha = 0.14f) else ArenaOrange.copy(alpha = 0.10f),
+                                                    border = BorderStroke(1.dp, if (rowTotal > 0L) arenaColors.accentGreen.copy(alpha = 0.4f) else ArenaOrange.copy(alpha = 0.35f)),
+                                                    modifier = Modifier.width(64.dp).heightIn(min = 48.dp),
                                                 ) {
-                                                    Box(contentAlignment = Alignment.Center) {
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center,
+                                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                                    ) {
                                                         Text(
                                                             text = "৳$rowTotal",
                                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                                            color = if (rowTotal > 0L) arenaColors.accentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            color = if (rowTotal > 0L) arenaColors.accentGreen else ArenaOrange,
+                                                            maxLines = 1,
+                                                        )
+                                                        Text(
+                                                            text = if (showCustom) "বন্ধ" else "পে",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                                            color = if (rowTotal > 0L) arenaColors.accentGreen else ArenaOrange,
                                                             maxLines = 1,
                                                         )
                                                     }
@@ -995,50 +1028,154 @@ private fun SimpleMiniStat(
 @Composable
 private fun NoJoinedParticipantsContent(
     tournament: Tournament,
+    allUsers: List<UserProfile>,
     isBusy: Boolean,
+    onAwardDirectWinner: (UserProfile, Long, Long, () -> Unit) -> Unit,
     onMarkCompleted: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val arenaColors = LocalArenaColors.current
+    var userSearch by remember(tournament.id) { mutableStateOf("") }
+    var selectedWinner by remember(tournament.id) { mutableStateOf<UserProfile?>(null) }
+    var prizeInput by remember(tournament.id) { mutableStateOf(tournament.totalPrize.coerceAtLeast(0L).toString()) }
+    var killsInput by remember(tournament.id) { mutableStateOf("0") }
+
+    val matchingUsers = remember(allUsers, userSearch) {
+        val q = userSearch.trim()
+        val list = if (q.isEmpty()) allUsers else allUsers.filter {
+            it.gamerTag.contains(q, ignoreCase = true) ||
+                it.displayName.contains(q, ignoreCase = true) ||
+                it.freeFireUid.contains(q, ignoreCase = true)
+        }
+        list.take(20)
+    }
+
     Column(
         modifier = Modifier
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(14.dp),
             color = ArenaOrange.copy(alpha = 0.12f),
             border = BorderStroke(1.dp, ArenaOrange.copy(alpha = 0.35f)),
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.Groups,
                     contentDescription = null,
                     tint = ArenaOrange,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
         Text(
-            text = "কোনো জয়েন করা প্লেয়ার নেই",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            text = "রোস্টার পাওয়া যায়নি / সরাসরি উইনার দিন",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
         )
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, arenaColors.cardBorder),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = "ম্যাচ #${tournament.matchCode}-এ এখনো কোনো প্লেয়ার জয়েন দেয়নি। শুধুমাত্র এই ম্যাচে জয়েন করা প্লেয়ারদের নামই রেজাল্ট লিস্টে দেখা যাবে এবং ম্যাচের উইনিং প্রাইজ পাবে।",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(14.dp),
-            )
+        Text(
+            text = "ম্যাচ #${tournament.matchCode}-এ জয়েন করা প্লেয়ার তালিকা পাওয়া যায়নি অথবা ম্যানুয়ালি উইনার সেট করতে চান—নিচ থেকে সরাসরি প্লেয়ার সিলেক্ট করে উইনিং প্রাইজ দিতে পারবেন।",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        if (allUsers.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, arenaColors.cardBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "সরাসরি উইনার সিলেক্ট করুন",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = ArenaGold,
+                    )
+                    OutlinedTextField(
+                        value = userSearch,
+                        onValueChange = { userSearch = it },
+                        placeholder = { Text("প্লেয়ারের গেম নাম লিখে খুঁজুন...") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("direct_winner_search"),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        matchingUsers.take(6).forEach { user ->
+                            val isSelected = selectedWinner?.userId == user.userId
+                            Surface(
+                                onClick = { selectedWinner = user },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) arenaColors.accentGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, if (isSelected) arenaColors.accentGreen else arenaColors.cardBorder),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = user.gamerTag.ifBlank { user.displayName.ifBlank { "Player" } },
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = if (isSelected) "নির্বাচিত" else "সিলেক্ট",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isSelected) arenaColors.accentGreen else ArenaCyan,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    selectedWinner?.let { picked ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = prizeInput,
+                                onValueChange = { prizeInput = it.filter(Char::isDigit).take(6) },
+                                label = { Text("উইনিং প্রাইজ (৳)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.weight(1.2f),
+                            )
+                            OutlinedTextField(
+                                value = killsInput,
+                                onValueChange = { killsInput = it.filter(Char::isDigit).take(3) },
+                                label = { Text("কিল") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.weight(0.8f),
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val amt = prizeInput.toLongOrNull() ?: 0L
+                                val k = killsInput.toLongOrNull() ?: 0L
+                                onAwardDirectWinner(picked, amt, k) {}
+                            },
+                            enabled = !isBusy && (prizeInput.toLongOrNull() ?: 0L) > 0L,
+                            colors = ButtonDefaults.buttonColors(containerColor = arenaColors.accentGreen),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("direct_winner_award_btn"),
+                        ) {
+                            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("${picked.gamerTag}-কে ৳${prizeInput.ifBlank { "0" }} উইনিং দিন", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
+
         Button(
             onClick = onMarkCompleted,
             enabled = !isBusy,

@@ -379,8 +379,9 @@ data class MatchProof(
 )
 
 enum class MatchDealStatus(val labelBn: String) {
+    PENDING_INVITE("ইনভাইট বাকি"),
     OPEN("ওপেন"),
-    NEGOTIATING("কাস্টমাইজ চলছে"),
+    NEGOTIATING("প্রাইভেট রুম"),
     ADMIN_REVIEW("অ্যাডমিন রিভিউ"),
     SCHEDULED("রুম ফিক্সড"),
     SETTLED("সম্পন্ন"),
@@ -390,15 +391,15 @@ enum class MatchDealStatus(val labelBn: String) {
 
     companion object {
         fun fromRaw(raw: String): MatchDealStatus =
-            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: OPEN
+            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) } ?: PENDING_INVITE
     }
 }
 
 /**
  * Automatic Match Deal commission & winning prize calculator:
- * - Entry fee <= 70 BDT (<=50 and 51..70): Admin 20%, Winner 80% of total pot
- * - Entry fee 71..400 BDT: Admin 30%, Winner 70% of total pot
- * - Entry fee > 400 BDT: Admin 40%, Winner 60% of total pot
+ * Custom match deal commission calculation:
+ * - Entry fee <= 70 BDT: Admin 20%, Winner 80% of total pot
+ * - Entry fee > 70 BDT (30% & 40% tiers unified): Admin 25%, Winner 75% of total pot
  */
 data class MatchDealPricing(
     val entryFee: Long,
@@ -412,11 +413,7 @@ data class MatchDealPricing(
         fun calculate(entryFee: Long): MatchDealPricing {
             val fee = entryFee.coerceAtLeast(0L)
             val pot = fee * 2L
-            val adminPct = when {
-                fee <= 70L -> 20
-                fee <= 400L -> 30
-                else -> 40
-            }
+            val adminPct = if (fee <= 70L) 20 else 25
             val winnerPct = 100 - adminPct
             val adminCut = (pot * adminPct) / 100L
             val winPrize = (pot - adminCut).coerceAtLeast(0L)
@@ -495,6 +492,28 @@ data class MatchDeal(
     val hasLegacyCreatorEscrow: Boolean
         get() = (creatorPaidFromDeposit + creatorPaidFromWinning) > 0L
 }
+
+@Keep
+@IgnoreExtraProperties
+data class PublicUsernameEntry(
+    @DocumentId val id: String = "",
+    val tagDocId: String = "",
+    val normalizedTag: String = "",
+    val gamerTag: String = "",
+    val userId: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChallengePrivateMessage(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val playerTag: String = "",
+    val senderRole: String = "PLAYER",
+    val message: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
 
 @Keep
 @IgnoreExtraProperties
