@@ -370,10 +370,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT }}
         run: |
-          PROJECT_NAME="${CLOUDFLARE_PAGES_PROJECT:-battlearenabd}"
+          PROJECT_NAME="${CLOUDFLARE_PAGES_PROJECT:-battle-arena-gaming-bd}"
+          npx --yes wrangler@4 pages project create "$PROJECT_NAME" --production-branch="main" || true
           npx --yes wrangler@4 pages deploy _cf_site \
             --project-name="$PROJECT_NAME" \
             --branch="main" \
             --commit-dirty=true
-          echo "- **Cloudflare Pages Deploy:** Deployed to project \`${PROJECT_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Cloudflare Pages Deploy:** Deployed to https://${PROJECT_NAME}.pages.dev" >> "$GITHUB_STEP_SUMMARY"
 
