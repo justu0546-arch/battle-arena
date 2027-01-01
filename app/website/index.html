@@ -7,7 +7,7 @@
   <meta name="description" content="Battle Arena BD — বাংলাদেশের অফিসিয়াল Free Fire ও eFootball টুর্নামেন্ট প্ল্যাটফর্ম। অ্যান্ড্রয়েড অ্যাপ ও ওয়েবসাইট লাইভ সিঙ্ক, বিকাশ/নগদ/রকেট সাপোর্ট।" />
   <meta property="og:title" content="Battle Arena Gaming — লাইভ টুর্নামেন্ট ও ওয়েব অ্যাপ" />
   <meta property="og:description" content="লাইভ টুর্নামেন্টে যোগ দিন, প্রতি কিল ও র‍্যাংকে পুরস্কার জিতুন এবং বিকাশ/নগদে উইথড্র করুন।" />
-  <meta property="og:url" content="https://battle-arena-gaming-bd.pages.dev" />
+  <meta property="og:url" content="https://justu0546-arch.github.io/battle-arena/" />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#030816" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -659,7 +659,7 @@
           </div>
 
           <div style="text-align: center; font-size: 0.72rem; color: var(--text-muted); margin-top: 12px;">
-            © <span id="yearVal"></span> battle-arena-gaming-bd.pages.dev · Battle Arena Gaming
+            © <span id="yearVal"></span> <span id="siteHostLabel">Battle Arena BD</span> · Battle Arena Gaming
           </div>
         </section>
       </main>
@@ -862,6 +862,7 @@
     let isDark = true;
     let userUnsubs = [];
     let adminUnsubs = [];
+    let myJoinedMatchIds = new Set();
 
     const $ = (id) => document.getElementById(id);
     const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -954,17 +955,29 @@
       const m = MATCHES.find(x => x.docId === docId);
       if (!m) return;
       selectedMatch = m;
+      const canViewRoom = Boolean(isAdmin || myJoinedMatchIds.has(m.docId));
+      const alreadyJoined = myJoinedMatchIds.has(m.docId);
       $("modalMatchTitle").textContent = `${m.title} (#${m.id})`;
       $("modalEntryFee").textContent = `৳${m.fee}`;
       $("modalPerKill").textContent = m.kill > 0 ? `৳${m.kill}` : "—";
       $("modalPrize").textContent = `৳${m.prize}`;
-      $("modalRoomStatus").textContent = m.roomId ? "আনলক হয়েছে ✓" : "ম্যাচ শুরুর আগে আনলক হবে";
-      $("modalRoomStatus").style.color = m.roomId ? "var(--green)" : "var(--gold)";
-      $("modalRoomId").textContent = m.roomId || "—";
-      $("modalRoomPass").textContent = m.roomPassword || "—";
+      if (!canViewRoom) {
+        $("modalRoomStatus").textContent = "শুধু জয়েন করা প্লেয়ারদের জন্য লকড";
+        $("modalRoomStatus").style.color = "var(--gold)";
+        $("modalRoomId").textContent = "জয়েন করলে দেখাবে";
+        $("modalRoomPass").textContent = "জয়েন করলে দেখাবে";
+      } else {
+        $("modalRoomStatus").textContent = m.roomId ? "আনলক হয়েছে ✓" : "ম্যাচ শুরুর আগে আনলক হবে";
+        $("modalRoomStatus").style.color = m.roomId ? "var(--green)" : "var(--gold)";
+        $("modalRoomId").textContent = m.roomId || "—";
+        $("modalRoomPass").textContent = m.roomPassword || "—";
+      }
       $("joinIgnInput").value = userProfile?.gamerTag || "";
-      $("btnJoinMatchModal").textContent = m.status === "OPEN" ? `ম্যাচে জয়েন করুন (৳${m.fee})` : "জয়েন বন্ধ আছে";
-      $("btnJoinMatchModal").disabled = m.status !== "OPEN" || m.joined >= m.slots;
+      $("joinIgnInput").disabled = alreadyJoined;
+      $("btnJoinMatchModal").textContent = alreadyJoined
+        ? "আপনি ইতিমধ্যে জয়েন করেছেন ✓"
+        : (m.status === "OPEN" ? `ম্যাচে জয়েন করুন (৳${m.fee})` : "জয়েন বন্ধ আছে");
+      $("btnJoinMatchModal").disabled = alreadyJoined || m.status !== "OPEN" || m.joined >= m.slots;
       openModal("matchModalBackdrop");
     }
 
@@ -976,12 +989,16 @@
         showToast("ম্যাচে জয়েন করতে গুগল দিয়ে লগ ইন করুন।");
         return;
       }
+      if (myJoinedMatchIds.has(selectedMatch.docId)) {
+        showToast("আপনি ইতিমধ্যেই এই ম্যাচে জয়েন করেছেন।");
+        return;
+      }
       const ign = $("joinIgnInput").value.trim() || userProfile.gamerTag;
       if (ign.length < 2) { showToast("সঠিক In-Game Name দিন।"); return; }
 
-      const fee = Number(selectedMatch.fee || 0);
-      const dep = Number(userProfile.balance || 0);
-      const win = Number(userProfile.winningBalance || 0);
+      const fee = Math.max(0, Math.trunc(Number(selectedMatch.fee || 0)));
+      const dep = Math.max(0, Math.trunc(Number(userProfile.balance || 0)));
+      const win = Math.max(0, Math.trunc(Number(userProfile.winningBalance || 0)));
       if (dep + win < fee) {
         showToast("পর্যাপ্ত ব্যালেন্স নেই। প্রথমে ডিপোজিট করুন।");
         closeModal("matchModalBackdrop");
@@ -998,7 +1015,7 @@
       try {
         const useDep = Math.min(dep, fee);
         const useWin = fee - useDep;
-        const newSlot = selectedMatch.joined + 1;
+        const newSlot = Math.max(1, Math.trunc(selectedMatch.joined + 1));
         const regId = `${selectedMatch.docId}_${Date.now()}`;
         const now = serverTimestamp();
 
@@ -1329,6 +1346,7 @@
     function clearUserStreams() {
       userUnsubs.forEach(u => u && u());
       userUnsubs = [];
+      myJoinedMatchIds = new Set();
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1401,6 +1419,15 @@
         $("profileUidVal").textContent = userProfile.playerUid || user.uid.slice(0, 8);
         $("profileAvatar").textContent = (userProfile.gamerTag || "BA").slice(0, 2).toUpperCase();
         updateBalances();
+      }));
+
+      userUnsubs.push(onSnapshot(collection(db, "users", user.uid, "registrations"), snap => {
+        const nextSet = new Set();
+        snap.forEach(s => {
+          const mid = s.data()?.matchId;
+          if (mid) nextSet.add(mid);
+        });
+        myJoinedMatchIds = nextSet;
       }));
 
       userUnsubs.push(onSnapshot(query(collection(db, "walletRequests"), where("userId", "==", user.uid)), snap => {
@@ -1585,6 +1612,9 @@
     }
 
     $("yearVal").textContent = String(new Date().getFullYear());
+    if ($("siteHostLabel")) {
+      $("siteHostLabel").textContent = window.location.host || "Battle Arena BD";
+    }
     startPublicStreams();
   </script>
 </body>

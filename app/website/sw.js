@@ -1,5 +1,5 @@
-// Battle Arena PWA Service Worker (v2.0.0)
-const CACHE_NAME = "battle-arena-pwa-v2";
+// Battle Arena PWA Service Worker (v3.0.0)
+const CACHE_NAME = "battle-arena-pwa-v3";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -47,7 +47,7 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       }).catch(() => {
-        return caches.match("./index.html") || caches.match(req);
+        return caches.match("./index.html").then((cached) => cached || caches.match(req));
       })
     );
     return;
