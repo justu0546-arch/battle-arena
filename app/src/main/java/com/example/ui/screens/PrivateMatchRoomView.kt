@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -839,6 +841,27 @@ private fun CustomizePrivateDealDialog(
                         color = ArenaGreen,
                     )
                 }
+                Text("ম্যাচের সময় নির্বাচন করুন (কমপক্ষে ৫-১০ মিনিট পর)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf("৫ মিনিট পর", "১০ মিনিট পর", "১৫ মিনিট পর", "৩০ মিনিট পর", "১ ঘণ্টা পর").forEach { opt ->
+                        val selected = scheduleLabel == opt
+                        Surface(
+                            onClick = { scheduleLabel = opt },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) ArenaOrange else MaterialTheme.colorScheme.background,
+                            border = BorderStroke(1.dp, if (selected) ArenaOrange else arenaColors.cardBorder),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                Text(opt, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = scheduleLabel,
                     onValueChange = { if (it.length <= 60) scheduleLabel = it },

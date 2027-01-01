@@ -470,6 +470,7 @@ data class MatchDeal(
     val noRefundAccepted: Boolean = false,
     val rulesNote: String = "",
     val scheduleLabel: String = "",
+    val startAtMillis: Long = 0L,
     val roomId: String = "",
     val roomPassword: String = "",
     val winnerUid: String = "",
