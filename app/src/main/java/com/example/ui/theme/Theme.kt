@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -33,7 +33,7 @@ data class ArenaExtendedColors(
     val isDark: Boolean,
 )
 
-val LocalArenaColors = staticCompositionLocalOf {
+val LocalArenaColors = compositionLocalOf {
     ArenaExtendedColors(
         cardBorder = ArenaBorderDark,
         surfaceElevated = ArenaNavyElevated,

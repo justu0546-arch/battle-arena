@@ -184,20 +184,26 @@ fun Modifier.arenaCyberBackdrop(isDark: Boolean): Modifier = this.drawWithCache 
     val gridColor = if (isDark) Color(0x1400E5FF) else Color(0x0D1D4ED8)
     val gridStep = 40.dp.toPx().coerceAtLeast(24f)
     val gridStroke = 0.75.dp.toPx()
-    onDrawBehind {
-        drawRect(brush = baseGradient)
-        drawRect(brush = topNeonAura)
-        drawRect(brush = bottomNeonAura)
+    val gridPath = Path().apply {
         var x = gridStep
         while (x < w) {
-            drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = gridStroke)
+            moveTo(x, 0f)
+            lineTo(x, h)
             x += gridStep
         }
         var y = gridStep
         while (y < h) {
-            drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = gridStroke)
+            moveTo(0f, y)
+            lineTo(w, y)
             y += gridStep
         }
+    }
+    val gridStrokeStyle = Stroke(width = gridStroke)
+    onDrawBehind {
+        drawRect(brush = baseGradient)
+        drawRect(brush = topNeonAura)
+        drawRect(brush = bottomNeonAura)
+        drawPath(path = gridPath, color = gridColor, style = gridStrokeStyle)
     }
 }
 
@@ -207,7 +213,7 @@ fun ArenaLocalImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
-    decodeSizePx: Int = 640,
+    decodeSizePx: Int = 400,
 ) {
     val context = LocalContext.current
     val placeholderPainter = remember { ColorPainter(Color(0xFF0A1734)) }

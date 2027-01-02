@@ -571,7 +571,7 @@ fun HomeScreen(
                                 ArenaLocalImage(
                                     resId = slide.bannerResId,
                                     contentDescription = slide.localizedTitle(lang),
-                                    decodeSizePx = 720,
+                                    decodeSizePx = 480,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 Box(
@@ -741,7 +741,7 @@ fun HomeScreen(
                         ArenaLocalImage(
                             resId = R.drawable.img_ff_matches_banner,
                             contentDescription = "Free Fire Matches",
-                            decodeSizePx = 720,
+                            decodeSizePx = 480,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Box(
@@ -859,7 +859,7 @@ fun HomeScreen(
                         ArenaLocalImage(
                             resId = R.drawable.img_efootball_banner,
                             contentDescription = "eFootball",
-                            decodeSizePx = 720,
+                            decodeSizePx = 480,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Box(

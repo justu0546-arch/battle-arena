@@ -307,6 +307,10 @@ class MatchDealRepository(
             }
 
         require(entryFee in 10L..50_000L) { "এন্ট্রি ফি সর্বনিম্ন ৳১০ থেকে সর্বোচ্চ ৳৫০,০০০ হতে হবে।" }
+        val totalAvail = profile.balance + profile.winningBalance
+        require(totalAvail >= entryFee) {
+            "আপনার অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳$entryFee, বর্তমান ব্যালেন্স ৳$totalAvail)। চ্যালেঞ্জ পাঠাতে আগে ওয়ালেটে ডিপোজিট করুন।"
+        }
         val cleanCat = if (gameCategory == "EFOOTBALL") "EFOOTBALL" else "FREE_FIRE"
         val cleanMode = modeLabel.trim().ifBlank { if (cleanCat == "EFOOTBALL") "1v1 Match" else "1v1 CS" }.take(32)
         val cleanMap = mapName.trim().ifBlank { if (cleanCat == "EFOOTBALL") "eFootball Arena" else "Bermuda" }.take(40)

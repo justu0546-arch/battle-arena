@@ -1,7 +1,7 @@
 package com.example.data
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import com.example.data.model.BottomNavTab
 import com.example.data.model.MatchDealStatus
 import com.example.data.model.PaymentChannel
@@ -20,7 +20,7 @@ enum class ArenaLanguage(val code: String) {
     }
 }
 
-val LocalArenaLanguage = staticCompositionLocalOf { ArenaLanguage.BN }
+val LocalArenaLanguage = compositionLocalOf { ArenaLanguage.BN }
 
 @Composable
 fun arenaStr(bn: String, en: String): String =
@@ -185,6 +185,9 @@ object ArenaToastLocalizer {
         }
         Regex("""^পর্যাপ্ত ব্যালেন্স নেই \(ব্যবহারযোগ্য ৳(\d+)\)। জয়েন করতে আরও ৳(\d+) যোগ করুন।$""").matchEntire(raw)?.let { m ->
             return "Insufficient balance (Available ৳${m.groupValues[1]}). Add ৳${m.groupValues[2]} to join."
+        }
+        Regex("""^আপনার অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই \(প্রয়োজন ৳(\d+), বর্তমান ব্যালেন্স ৳(\d+)\)। চ্যালেঞ্জ পাঠাতে আগে ওয়ালেটে ডিপোজিট করুন।$""").matchEntire(raw)?.let { m ->
+            return "Insufficient balance (Required ৳${m.groupValues[1]}, Current ৳${m.groupValues[2]}). Please deposit to your wallet before sending a challenge."
         }
         Regex("""^২৪ ঘণ্টার পুরোনো (\d+)টি ভিডিও রিপোর্ট অটো-ডিলিট হয়েছে।$""").matchEntire(raw)?.let { m ->
             return "Auto-deleted ${m.groupValues[1]} expired video report(s) older than 24h."

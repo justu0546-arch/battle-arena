@@ -240,6 +240,7 @@ fun GameModesScreen(
                             ArenaLocalImage(
                                 resId = mode.bannerResId,
                                 contentDescription = mode.title,
+                                decodeSizePx = 360,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             Box(

@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PersonSearch
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SportsKabaddi
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -1111,16 +1112,75 @@ private fun SendUsernameChallengeDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
+                val isBalanceInsufficient = availableBalance < parsedFee || availableBalance < 10L
+                if (isBalanceInsufficient) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = arenaColors.accentRedContainer,
+                        border = BorderStroke(1.2.dp, arenaColors.accentRed.copy(alpha = 0.85f)),
+                        modifier = Modifier.fillMaxWidth().testTag("challenge_insufficient_balance_alert"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = arenaColors.accentRed,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "পর্যাপ্ত ব্যালেন্স নেই!",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = arenaColors.accentRed,
+                                )
+                                Text(
+                                    text = if (availableBalance < 10L) {
+                                        "আপনার অ্যাকাউন্টে মোট ব্যালেন্স ৳$availableBalance। ১v১ চ্যালেঞ্জ পাঠাতে ন্যূনতম ৳১০ ব্যালেন্স প্রয়োজন। আগে ডিপোজিট করুন।"
+                                    } else {
+                                        "এন্ট্রি ফি ৳$parsedFee, কিন্তু আপনার অ্যাকাউন্টে আছে ৳$availableBalance। ঘাটতি ৳${parsedFee - availableBalance}। চ্যালেঞ্জ পাঠাতে আগে ওয়ালেটে ডিপোজিট করুন।"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val canSubmitChallenge = !isBusy &&
+                    targetTag.trim().isNotEmpty() &&
+                    parsedFee in 10L..50_000L &&
+                    !isBalanceInsufficient &&
+                    modeLabel.isNotBlank()
+
                 Button(
                     onClick = { onSubmit(targetTag.trim(), gameCategory, modeLabel, mapName, parsedFee, rulesNote, scheduleLabel) },
-                    enabled = !isBusy && targetTag.trim().isNotEmpty() && parsedFee in 10L..50_000L && modeLabel.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ArenaOrange),
+                    enabled = canSubmitChallenge,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (canSubmitChallenge) ArenaOrange else MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("submit_username_challenge_btn"),
                 ) {
-                    Icon(Icons.Rounded.SportsKabaddi, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = if (isBalanceInsufficient) Icons.Rounded.Lock else Icons.Rounded.SportsKabaddi,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text("প্রাইভেট চ্যালেঞ্জ পাঠান", fontWeight = FontWeight.Bold)
+                    Text(
+                        text = when {
+                            availableBalance < 10L -> "ব্যালেন্স নেই (ব্যালেন্স ৳$availableBalance)"
+                            availableBalance < parsedFee -> "পর্যাপ্ত ব্যালেন্স নেই (ব্যালেন্স ৳$availableBalance)"
+                            else -> "প্রাইভেট চ্যালেঞ্জ পাঠান"
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
