@@ -202,8 +202,13 @@ fun onGoogleSignInClicked(
         onAuthError("Google Sign-In কনফিগারেশন (default_web_client_id) পাওয়া যায়নি। GitHub Secrets-এ GOOGLE_SERVICES_JSON যোগ করে APK বিল্ড করুন।")
         return
     }
+    val primaryGoogleIdOption = GetGoogleIdOption.Builder()
+        .setFilterByAuthorizedAccounts(false)
+        .setServerClientId(clientId)
+        .setAutoSelectEnabled(true)
+        .build()
     val primaryRequest = GetCredentialRequest.Builder()
-        .addCredentialOption(GetSignInWithGoogleOption.Builder(serverClientId = clientId).build())
+        .addCredentialOption(primaryGoogleIdOption)
         .build()
 
     scope.launch {
@@ -211,14 +216,9 @@ fun onGoogleSignInClicked(
             val cred = try {
                 credentialManager.getCredential(activity, primaryRequest).credential
             } catch (primaryEx: NoCredentialException) {
-                Log.w("Auth", "Primary Google button found no credential, trying GetGoogleIdOption fallback", primaryEx)
-                val fallbackOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(clientId)
-                    .setAutoSelectEnabled(false)
-                    .build()
+                Log.w("Auth", "Primary Google ID option found no credential, trying GetSignInWithGoogleOption fallback", primaryEx)
                 val fallbackRequest = GetCredentialRequest.Builder()
-                    .addCredentialOption(fallbackOption)
+                    .addCredentialOption(GetSignInWithGoogleOption.Builder(serverClientId = clientId).build())
                     .build()
                 credentialManager.getCredential(activity, fallbackRequest).credential
             }

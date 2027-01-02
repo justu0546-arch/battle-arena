@@ -332,14 +332,53 @@ fun AdminMatchDealsTab(
                                     }
                                 }
                             } else {
-                                OutlinedButton(
-                                    onClick = { refundTarget = deal },
-                                    enabled = !isBusy,
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, ArenaRed.copy(alpha = 0.7f)),
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                ) {
-                                    Text("ডিল মুছে ফেলুন / বাতিল", color = ArenaRed, fontWeight = FontWeight.Bold)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Button(
+                                            onClick = { approveTarget = deal },
+                                            enabled = !isBusy,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = ArenaGold, contentColor = Color(0xFF0A1020)),
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag("admin_fix_deal_direct_${deal.id}"),
+                                        ) {
+                                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("অ্যাপ্রুভ ও পাসওয়ার্ড দিন", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { refundTarget = deal },
+                                            enabled = !isBusy,
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.dp, ArenaRed),
+                                            modifier = Modifier.height(48.dp).testTag("admin_cancel_deal_${deal.id}"),
+                                        ) {
+                                            Icon(Icons.Rounded.Close, contentDescription = null, tint = ArenaRed, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("বাতিল", color = ArenaRed, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    if (deal.opponentUid.isNotBlank()) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            OutlinedButton(
+                                                onClick = { settleTarget = deal to (deal.creatorUid to deal.creatorTag) },
+                                                enabled = !isBusy,
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, ArenaCyan.copy(alpha = 0.7f)),
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                            ) {
+                                                Text("উইনিং: ${deal.creatorTag.take(10)}", color = ArenaCyan, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { settleTarget = deal to (deal.opponentUid to deal.opponentTag) },
+                                                enabled = !isBusy,
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, ArenaGold.copy(alpha = 0.7f)),
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                            ) {
+                                                Text("উইনিং: ${deal.opponentTag.take(10)}", color = ArenaGold, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

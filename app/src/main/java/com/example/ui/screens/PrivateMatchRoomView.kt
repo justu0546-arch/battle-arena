@@ -400,22 +400,65 @@ internal fun PrivateMatchRoomView(
 
                             MatchDealStatus.ADMIN_REVIEW -> {
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = ArenaGold.copy(alpha = 0.14f),
-                                    border = BorderStroke(1.dp, ArenaGold.copy(alpha = 0.5f)),
-                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isDark) Color(0xFF09172E) else Color(0xFFF0FDF4),
+                                    border = BorderStroke(1.2.dp, ArenaGold),
+                                    modifier = Modifier.fillMaxWidth().testTag("deal_escrow_locked_banner"),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = ArenaGold, modifier = Modifier.size(20.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = ArenaGold, modifier = Modifier.size(20.dp))
+                                                Text(
+                                                    text = "১v১ ম্যাচ নিশ্চিত ও লকড!",
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                                    color = ArenaGold,
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = ArenaGreen.copy(alpha = 0.16f),
+                                                border = BorderStroke(1.dp, ArenaGreen.copy(alpha = 0.5f)),
+                                            ) {
+                                                Text(
+                                                    text = "ESCROW PAID ✓",
+                                                    color = ArenaGreen,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            text = "ম্যাচ ক্রিয়েট ও লক হয়েছে! দুজনের অ্যাকাউন্ট থেকে ৳${deal.entryFee} কাটা হয়েছে। অ্যাডমিনের কাছে পাসওয়ার্ড দেওয়ার নোটিফিকেশন গেছে।",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = ArenaGold,
+                                            text = "দুজনের অ্যাকাউন্ট থেকেই ৳${deal.entryFee} কাটা হয়েছে (মোট পট ৳${deal.pricing.totalPot})। ম্যাচটি অ্যাডমিন প্যানেলে পাঠানো হয়েছে — অ্যাডমিন এখন রুম আইডি ও পাসওয়ার্ড বসাচ্ছেন।",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = ArenaCyan.copy(alpha = 0.12f),
+                                            border = BorderStroke(0.8.dp, ArenaCyan.copy(alpha = 0.4f)),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                LivePulseDot(color = ArenaCyan)
+                                                Text(
+                                                    text = "অ্যাডমিন পাসওয়ার্ড দেওয়ার সাথে সাথে এখানে ভেসে উঠবে ও নোটিফিকেশন পাবেন।",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ArenaCyan,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

@@ -407,12 +407,121 @@ class MatchDealRepository(
                 if (uid != opponentUid) {
                     throw IllegalStateException("শুধুমাত্র চ্যালেঞ্জপ্রাপ্ত প্লেয়ার এই ইনভাইট গ্রহণ করতে পারবে।")
                 }
+                val fee = snap.getLong("entryFee") ?: 0L
+                val code = snap.getString("dealCode").orEmpty()
+                val modeLabel = snap.getString("modeLabel").orEmpty()
+                val creatorTag = snap.getString("creatorTag").orEmpty().ifBlank { "PLAYER" }
+
+                val cUserRef = userDoc(creatorUid)
+                val oUserRef = userDoc(opponentUid)
+                val cSnap = tx.get(cUserRef)
+                val oSnap = tx.get(oUserRef)
+
+                val cDepBal = cSnap.getLong("balance") ?: 0L
+                val cWinBal = cSnap.getLong("winningBalance") ?: 0L
+                if (cDepBal + cWinBal < fee) {
+                    throw IllegalStateException("$creatorTag-এর ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳$fee)।")
+                }
+                val oDepBal = oSnap.getLong("balance") ?: 0L
+                val oWinBal = oSnap.getLong("winningBalance") ?: 0L
+                if (oDepBal + oWinBal < fee) {
+                    throw IllegalStateException("আপনার অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳$fee)। ডিপোজিট করে জয়েন করুন।")
+                }
+
+                val cFromDep = minOf(cDepBal, fee)
+                val cFromWin = fee - cFromDep
+                val oFromDep = minOf(oDepBal, fee)
+                val oFromWin = fee - oFromDep
+
+                val pricing = MatchDealPricing.calculate(fee)
+
                 tx.update(
                     dealRef,
                     mapOf(
                         "opponentTag" to safeTag,
-                        "status" to MatchDealStatus.NEGOTIATING.name,
+                        "creatorApprovedVersion" to 1L,
+                        "opponentApprovedVersion" to 1L,
+                        "noRefundAccepted" to true,
+                        "creatorPaidFromDeposit" to cFromDep,
+                        "creatorPaidFromWinning" to cFromWin,
+                        "opponentPaidFromDeposit" to oFromDep,
+                        "opponentPaidFromWinning" to oFromWin,
+                        "status" to MatchDealStatus.ADMIN_REVIEW.name,
                         "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                tx.update(
+                    cUserRef,
+                    mapOf(
+                        "balance" to (cDepBal - cFromDep),
+                        "winningBalance" to (cWinBal - cFromWin),
+                        "lastTrxRef" to dealId,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                tx.update(
+                    oUserRef,
+                    mapOf(
+                        "balance" to (oDepBal - oFromDep),
+                        "winningBalance" to (oWinBal - oFromWin),
+                        "lastTrxRef" to dealId,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                tx.set(
+                    db.collection("walletRequests").document(),
+                    mapOf(
+                        "userId" to creatorUid,
+                        "playerTag" to creatorTag.take(40),
+                        "txType" to TxType.ENTRY_FEE.name,
+                        "amount" to fee,
+                        "provider" to "Match Deal",
+                        "reference" to dealId,
+                        "accountNumber" to code,
+                        "note" to "Deal #$code ($modeLabel) Instant 1v1 vs $safeTag",
+                        "status" to TxStatus.COMPLETED.name,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                tx.set(
+                    db.collection("walletRequests").document(),
+                    mapOf(
+                        "userId" to opponentUid,
+                        "playerTag" to safeTag.take(40),
+                        "txType" to TxType.ENTRY_FEE.name,
+                        "amount" to fee,
+                        "provider" to "Match Deal",
+                        "reference" to dealId,
+                        "accountNumber" to code,
+                        "note" to "Deal #$code ($modeLabel) Instant 1v1 vs $creatorTag",
+                        "status" to TxStatus.COMPLETED.name,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                tx.set(
+                    db.collection("notifications").document(),
+                    mapOf(
+                        "title" to "নতুন ১v১ ম্যাচ ডিল রুম রেডি করুন · #$code",
+                        "message" to "$creatorTag vs $safeTag · ৳$fee ($modeLabel) · উইনিং ৳${pricing.winnerPrize} (${pricing.adminPercent}% অ্যাডমিন ফি)। রুম আইডি/পাসওয়ার্ড দিন।",
+                        "type" to "DEAL_APPROVAL_REQUEST",
+                        "matchCode" to dealId,
+                        "visibility" to "TARGETED",
+                        "targetUserIds" to emptyList<String>(),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                tx.set(
+                    db.collection("notifications").document(),
+                    mapOf(
+                        "title" to "চ্যালেঞ্জ গৃহীত ও ম্যাচ নিশ্চিত! · #$code",
+                        "message" to "$safeTag আপনার চ্যালেঞ্জ গ্রহণ করেছে! দুজনের অ্যাকাউন্ট থেকে ৳$fee কাটা হয়েছে। অ্যাডমিন রুম আইডি ও পাসওয়ার্ড দিচ্ছেন।",
+                        "type" to "CHALLENGE_ACCEPTED",
+                        "matchCode" to dealId,
+                        "visibility" to "TARGETED",
+                        "targetUserIds" to listOf(creatorUid),
+                        "createdAt" to FieldValue.serverTimestamp(),
                     ),
                 )
                 true
